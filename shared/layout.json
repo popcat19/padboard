@@ -1,0 +1,74 @@
+{
+  "rows": [
+    [
+      ["q",{"nw":"F1","ne":"1","se":"escape"}],
+      ["w",{"nw":"F2","ne":"2","sw":"@","se":"~"}],
+      ["e",{"nw":"F3","ne":"3","sw":"#","se":"!"}],
+      ["r",{"nw":"F4","ne":"4","sw":"$"}],
+      ["t",{"nw":"F5","ne":"5","sw":"%"}],
+      ["y",{"nw":"F6","ne":"6","sw":"^"}],
+      ["u",{"nw":"F7","ne":"7","sw":"&"}],
+      ["i",{"nw":"F8","ne":"8","sw":"*"}],
+      ["o",{"nw":"F9","ne":"9","sw":"(","se":")"}],
+      ["p",{"nw":"F10","ne":"0"}]
+    ],
+    [
+      ["a",{"nw":"tab","ne":"`"}],
+      ["s"],
+      ["d"],
+      ["f"],
+      ["g",{"ne":"-","sw":"_"}],
+      ["h",{"ne":"=","sw":"+"}],
+      ["j",{"sw":"{","se":"}"}],
+      ["k",{"sw":"[","se":"]"}],
+      ["l",{"ne":"|","sw":"\\"}],
+      ["'",{"ne":"\""}]
+    ],
+    [
+      ["z"],
+      ["x"],
+      ["c",{"ne":"<","sw":"."}],
+      ["v",{"ne":">","sw":","}],
+      ["b",{"ne":"?","sw":"/"}],
+      ["n",{"ne":":","sw":";"}],
+      ["m",{"ne":"\"","sw":"'"}],
+      [","],
+      ["."],
+      ["/",{"ne":"?"}]
+    ],
+    [
+      ["ctrl",{"ne":"meta","se":"symbols"}],
+      ["shift",{"ne":"caps"}],
+      ["fn",{"nw":"alt","se":"hide"}],
+      ["space",{"w":"cursorLeft","e":"cursorRight"},4],
+      ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"}],
+      ["backspace",{"ne":"delete"}],
+      ["enter"]
+    ]
+  ],
+  "labels": {
+    "escape": "Esc",
+    "tab": "Tab",
+    "shift": "⇧",
+    "caps": "Caps",
+    "backspace": "⌫",
+    "delete": "Del",
+    "ctrl": "Ctrl",
+    "meta": "Meta",
+    "symbols": "123",
+    "fn": "Fn",
+    "alt": "Alt",
+    "hide": "×",
+    "space": "Space",
+    "cursorLeft": "←",
+    "cursorRight": "→",
+    "cursorUp": "↑",
+    "cursorDown": "↓",
+    "nav": "✥",
+    "home": "Home",
+    "pageUp": "PgUp",
+    "end": "End",
+    "pageDown": "PgDn",
+    "enter": "↵"
+  }
+}

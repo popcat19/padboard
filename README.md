@@ -1,0 +1,86 @@
+# Padboard
+
+A local, US English keyboard for Hyprland and Android. Both builds generate key positions, compass alternates, and navigation from [shared/layout.json](shared/layout.json). No desktop gamepad grab, clipboard, input history or network service.
+
+The ortholinear grid stacks Q/A/Z through U/J/M in straight columns. Apostrophe sits below P and slash below apostrophe. Shift or flick northeast for double quote and question mark respectively. The bottom row is Ctrl, Shift, Fn, Space (four cells), navigation, Backspace and Enter. Up and down follow the current column. From a wide key they use its left middle column.
+
+On Q through P, flick northwest for F1 through F10 or northeast for 1 through 0. Both shortcuts work in letter and numeric modes. Flick W southeast for `~` or E southeast for `!`.
+
+## NixOS desktop
+
+From a checkout with nixpkgs on the Nix search path:
+
+```sh
+cd ~/projects/padboard
+nix-shell --run './desktop/build.sh'
+./padboard toggle
+```
+
+With a flake-only setup, use `nix-shell -I nixpkgs=flake:nixpkgs` and run the build script inside it. The desktop build uses a C17 compiler, pkg-config, Python 3, wayland-scanner, Wayland client and cursor libraries, wayland-protocols, libxkbcommon and Cairo. The JVM tests also need JDK 21.
+
+The executable needs a Wayland session with layer-shell and virtual-keyboard support, US XKB data and a private `XDG_RUNTIME_DIR`. Fredoka is preferred, with system fallback. The bottom-anchored overlay uses keyboard interactivity NONE and an input region restricted to the panel. The focused application receives virtual US keyboard events. Compositor shortcuts still apply. Check the target before typing.
+
+Bind Kanata's virtual keys in Hyprland to the absolute executable path with one action argument. For example, if Start emits F20:
+
+```ini
+bind = , F20, exec, /home/popcat19/projects/padboard/padboard toggle
+```
+
+The legend assumes Start toggles, D-pad moves, L3 selects, R3 cycles, left stick moves the pointer, A clicks and right stick flicks. These mappings live outside this repo. Gate other desktop bindings on `status` to preserve normal controls when hidden. Mouse and touch activate on release over the pressed key.
+
+| Action | Behavior |
+| --- | --- |
+| `show`, `toggle`, `hide` | Start a detached overlay on demand or close it. Hide is idempotent. |
+| `cycle` | Swap the active highlight and parked highlight without typing. |
+| `status` | Prints shown (exit 0) or hidden (exit 1). Errors exit 2. |
+| `left`, `right`, `up`, `down`, `select` | Move the highlight or choose its center. Hidden actions exit 1. |
+| `flick-nw`, `flick-ne`, `flick-sw`, `flick-se`, `flick-n`, `flick-s`, `flick-e`, `flick-w` | Choose a labeled alternate. Empty slots do nothing. |
+| `shift`, `ctrl`, `alt`, `fn` | Latch for one output. Repeat to cancel. Fn maps the top row to F1 through F10. |
+| `meta` | Toggle a persistent left Super hold. |
+| `lock-shift`, `lock-ctrl`, `lock-alt` | Lock until the same modifier is tapped again. |
+| `release` | Release all modifiers and cancel the pending stick gesture without hiding. |
+| `symbols`, `caps`, `nav` | Toggle alternate centers, caps or D-pad cursor navigation. |
+| `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
+
+### Held modifiers
+
+Flick Ctrl northeast to toggle **Meta/Super**. It stays down during typing, mouse operations and highlight changes. Flick the same corner again to release it. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
+
+Shift, Ctrl and Alt stay down until the next Padboard output. A second tap cancels. Hold the key or corner for 600 ms before releasing to lock; tap again to unlock. A locked modifier persists across outputs. Desktop shows [once] or [lock]. Android shows a dot or a longer mark. The IME sends app-level modifier events and clears holds when the input session ends or its active controller disconnects.
+
+These rules use Unexpected Keyboard’s [default timeout and disabled double-tap locking](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/ConfigPrefs.java#L65-L68), [latching](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L156-L181), [long-press lock](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L432-L440) and [modifier key events](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/KeyEventHandler.java#L194-L226). Persistent single-tap Meta is a Padboard override. Touch input is single-pointer, so use a latch or lock for chords.
+
+### Two highlights and Space combing
+
+The filled highlight starts on G. The outlined highlight starts on Space. R3 swaps them, preserving each position while the keyboard is open. Move either highlight to any key when active. Cycling during a stick gesture cancels it until the stick returns to center.
+
+With Space active, horizontal right-stick travel moves the caret one arrow step at each fifth of the distance from center to rim. Returning inward is silent. Pull back from the rim to 60%, then push out again for two more steps. Each threshold rearms 3% below its crossing to suppress jitter. Crossing center reverses direction. Holding or releasing adds no steps. Android touch drags use the same five steps over half the Space key width measured from touch-down. A tap still inserts a space.
+
+### Right-stick transport
+
+Send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. Send `cycle` on R3, `space` on LB and `backspace` on RB while visible. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, peak direction above radius 18000 chooses the alternate on the original key. Release below 9000 commits once. Five seconds without samples cancels the preview.
+
+## Android
+
+Use JDK 21, Python 3 and an existing SDK with platform 36 and build-tools 36.0.0. On NixOS use a Nix-packaged SDK with patched executables. No Gradle or device is required to build.
+
+```sh
+export ANDROID_HOME=/path/to/android-sdk
+./android/build.sh
+```
+
+Output: `build/padboard-debug.apk`, package `wine.dawn.padboard`, minimum Android 8. The local debug key stays under `build/android/`. Preserve it for same-signature updates. This IME has no launcher activity. Once installed, enable Padboard under Settings → Keyboard → On-screen keyboard, then choose it in the system input-method picker.
+
+Tap for center, swipe toward a printed alternate and release, or hold Backspace to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl northeast for **Meta/Super**, southeast for numeric centers. Flick Fn northwest for Alt or southeast to hide. Flick Shift northeast for Caps. Drag Space horizontally to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
+
+Gamepad while visible: D-pad or left stick moves, A or L3 selects, R3 cycles, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace, Start sends the editor action. Right stick previews and commits on release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
+
+## Checks
+
+Run `nix-shell --run './tests/check.sh'` for strict native and Java compilation, sanitizer tests, model walks, dispatch and socket tests. The test server uses a private temporary runtime directory. For manual checks set `PADBOARD_HEADLESS=1` for every command, including `hide`. This mode prints selected values instead of typing and uses `padboard-test-stick.sock`. The native test writes `build/preview.png`. The Android build verifies APK signatures separately.
+
+## Design and sources
+
+The panel uses Project Minimalist Design Base16, 8px key radii, 4px gaps and a 16px shell. Desktop reads `$XDG_CONFIG_HOME/stylix/palette.json` (default `~/.config/stylix/palette.json`) at startup and follows symlink or file changes while open. Missing or partial updates keep the last valid palette. Android 12+ derives the OKLCH hue from Material You’s `system_accent1_200` on input start and configuration changes. It uses system typography and the dark PMD slots in [shared/palette.py](shared/palette.py). The fallback for missing or achromatic seeds and missing desktop config is PMD dark 20°.
+
+Letter order and corner symbols follow [Unexpected Keyboard US QWERTY](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/layouts/latn_qwerty_us.xml#L40-L75), released under [CC0](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/layouts/LICENSE#L1-L16). The [upstream bottom row](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/res/xml/bottom_row.xml) is outside that license exception. Padboard implements its own controls, with Meta, Alt and movement corners enabled, navigation instead of Compose, and no clipboard, emoji or voice panels. No upstream app code or artwork is included. Vendored Wayland protocol definitions retain their copyright and license notices.

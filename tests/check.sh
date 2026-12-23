@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Purpose: Run native and JVM checks, then exercise the isolated headless socket.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./desktop/build.sh
+export TMPDIR="$PWD/build"
+read -ra flags <<<"$(pkg-config --cflags --libs cairo)"
+cc -D_GNU_SOURCE -std=c17 -Wall -Wextra -Werror -Ibuild -Idesktop -O1 -g \
+	-fsanitize=address,undefined -fno-omit-frame-pointer tests/board-test.c desktop/board.c desktop/stick.c desktop/palette.c \
+	"${flags[@]}" -lm -o build/board-test
+ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 build/board-test
+export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$TMPDIR -XX:-UsePerfData"
+javac --release 11 -Xlint:all -Werror -encoding UTF-8 -d build/tests \
+	android/src/{Key,Board,Palette}.java build/Layout.java tests/BoardTest.java
+java -cp build/tests wine.dawn.padboard.BoardTest
+export PADBOARD_HEADLESS=1
+XDG_RUNTIME_DIR=$(mktemp -d "$TMPDIR/test.XXXXXX")
+export XDG_RUNTIME_DIR
+trap './padboard hide; rm -rf "$XDG_RUNTIME_DIR"' EXIT
+hidden() {
+	local code=0
+	./padboard status >"$XDG_RUNTIME_DIR/state" || code=$?
+	[[ $code == 1 && $(<"$XDG_RUNTIME_DIR/state") == hidden ]]
+}
+hidden
+./padboard toggle
+./padboard show
+[[ $(./padboard status) == shown ]]
+[[ $(./padboard select) == g ]]
+./padboard cycle
+[[ $(./padboard select) == space ]]
+./padboard cycle
+[[ $(./padboard select) == g ]]
+[[ $(./padboard flick-ne) == - ]]
+[[ $(./padboard flick-sw) == _ ]]
+if WAYLAND_DISPLAY=another-test ./padboard select 2>/dev/null; then exit 1; fi
+python3 tests/stick-test.py
+./padboard up
+./padboard shift
+[[ $(./padboard select) == T ]]
+[[ $(./padboard select) == t ]]
+./padboard symbols
+[[ $(./padboard select) == 5 ]]
+[[ $(./padboard flick-sw) == % ]]
+for action in space enter backspace cursorLeft cursorRight; do
+	[[ $(./padboard "$action") == "$action" ]]
+done
+./padboard toggle
+[[ ! -e $XDG_RUNTIME_DIR/padboard-test-stick.sock ]]
+hidden
+./padboard hide
+seq 8 | xargs -P4 -n1 bash -c './padboard toggle'
+hidden
+echo 'Headless dispatch, status and concurrent toggles passed'
