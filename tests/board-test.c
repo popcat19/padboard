@@ -152,10 +152,76 @@ static void grid_test(void) {
   board.selection = START;
 }
 
+static void repeat_test(void) {
+  board.selection = START;
+  assert(!*stick("repeat-select"));
+  assert(!strcmp(stick("select"), "g"));
+  assert(!strcmp(stick("repeat-select"), "g"));
+  assert(!*stick("right") && !*stick("repeat-right"));
+  assert(!strcmp(dispatch("select"), "j") && !*stick("repeat-select"));
+  const char *buttons[] = {"backspace", "space", "enter"};
+  for (size_t i = 0; i < 3; i++) {
+    char packet[32];
+    snprintf(packet, sizeof(packet), "repeat-%s", buttons[i]);
+    assert(!*stick(packet));
+    assert(!strcmp(stick(buttons[i]), buttons[i]));
+    assert(!strcmp(stick(packet), buttons[i]));
+    dispatch("release");
+    assert(!*stick(packet));
+  }
+  stick("left");
+  stick("reset");
+  stick("repeat-left");
+  assert(board.selection == START + 1);
+  stick("right");
+  assert(!*stick("repeat-cycle") && board.selection == START + 2);
+  board.selection = SPACE_INDEX - 1;
+  assert(!*stick("select") && !*stick("repeat-select") && board.mods == CTRL);
+  assert(!repeatable(board.selection, "flick-ne"));
+  assert(!repeatable(board.selection, "flick-sw"));
+  assert(!repeatable(SPACE_INDEX - 2, "flick-se"));
+  assert(!repeatable(START, "flick-n"));
+  dispatch("release");
+  board.selection = SPACE_INDEX + 1;
+  assert(!*stick("select") && !*stick("repeat-select") && board.nav);
+  assert(!strcmp(stick("down"), "cursorDown"));
+  assert(!strcmp(stick("repeat-down"), "cursorDown"));
+  dispatch("release");
+  board.selection = START;
+  board.pressed = START;
+  arm_repeat(&board.pointer_repeat, START, "select", 1000);
+  assert(repeat_timeout(1000) == 400 && !*repeat_due(1399));
+  assert(!strcmp(repeat_due(1400), "g"));
+  assert(repeat_timeout(1400) == 72 && !*repeat_due(1471));
+  assert(!strcmp(repeat_due(1472), "g"));
+  assert(!strcmp(repeat_due(2500), "g") && !*repeat_due(2500));
+  dispatch("release");
+  assert(repeat_timeout(2500) == -1);
+  board.selection = 0;
+  assert(!*stick("23000 23000"));
+  int64_t due = board.stick_repeat.due;
+  assert(due && !*repeat_due(due - 1));
+  assert(!strcmp(repeat_due(due), "1"));
+  assert(!strcmp(repeat_due(due + 72), "1"));
+  assert(!*stick("0 0") && repeat_timeout(due + 144) == -1);
+  assert(!*stick("28000 28000"));
+  assert(!*stick("-19000 -19000"));
+  assert(!strcmp(repeat_due(board.stick_repeat.due), "!"));
+  assert(!*stick("19000 19000"));
+  assert(!strcmp(repeat_due(board.stick_repeat.due), "1"));
+  stick("cycle");
+  assert(!*stick("0 0") && repeat_timeout(now_ms()) == -1);
+  assert(!strcmp(stick("32767 0"), "cursorRight") && !board.stick_repeat.due);
+  stick("0 0");
+  stick("cycle");
+  board.selection = START;
+}
+
 int main(void) {
   palette_test();
   grid_test();
   corner_test();
+  repeat_test();
   assert(!*stick("shift-down") && modifiers() == SHIFT);
   assert(!*stick("probe") && modifiers() == SHIFT);
   assert(!strcmp(stick("select"), "G"));

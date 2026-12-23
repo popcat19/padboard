@@ -25,6 +25,21 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     run("status")
     if run("select") != "g":
         raise AssertionError("Datagram cycle did not restore G")
+    for command, value in [
+        (b"right", "h"),
+        (b"repeat-right", "j"),
+        (b"left", "h"),
+        (b"repeat-left", "g"),
+    ]:
+        client.send(command)
+        run("status")
+        if run("select") != value:
+            raise AssertionError(f"{command} did not move to {value}")
+    run("release")
+    client.send(b"repeat-left")
+    run("status")
+    if run("select") != "g":
+        raise AssertionError("repeat continued after release")
     for packet, expected in [(b"shift-down", "G"), (b"shift-up", "g")]:
         client.send(packet)
         run("status")

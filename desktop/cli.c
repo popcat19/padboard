@@ -121,6 +121,9 @@ static int serve(int ready_fd) {
   clock_gettime(CLOCK_MONOTONIC, &last);
   while (!board.closed && !stopping) {
     int timeout = stick_timeout();
+    int repeat = repeat_timeout(now_ms());
+    if (repeat >= 0 && (timeout < 0 || repeat < timeout))
+      timeout = repeat;
     if (!headless && (timeout < 0 || timeout > 1000))
       timeout = 1000;
     if (poll(fds, 3, timeout) < 0) {
@@ -161,6 +164,10 @@ static int serve(int ready_fd) {
       if (!ok)
         return 2;
     }
+    // Process release and cancellation events before servicing a due repeat.
+    int64_t time = now_ms();
+    if (!board.closed && repeat_timeout(time) == 0 && !emit(repeat_due(time)))
+      return 2;
   }
   return 0;
 }

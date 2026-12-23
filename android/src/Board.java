@@ -13,6 +13,75 @@ final class Board {
     private boolean blocked, displaced;
     int steps;
 
+    static final int DELAY = 400, INTERVAL = 72, LOCK = 600;
+
+    static final class Repeat {
+        private int source;
+        private String action;
+        private long due;
+        boolean fired;
+
+        void cancel() { action = null; }
+
+        void reset() {
+            cancel();
+            fired = false;
+        }
+
+        void arm(int source, String action, long now) {
+            this.source = source;
+            this.action = action;
+            due = now + DELAY;
+        }
+
+        boolean owns(int source) { return action != null && this.source == source; }
+        long deadline() { return action == null ? 0 : due; }
+
+        String tick(long now) {
+            if (action == null || now < due) return null;
+            fired = true;
+            due = now + INTERVAL;
+            return action;
+        }
+    }
+
+    static boolean repeatable(String value) {
+        return !value.isEmpty() && modifier(value) == 0 && !value.equals("nav") && !value.equals("caps")
+                && !value.equals("hide") && !value.equals("cycle") && !value.equals("release");
+    }
+
+    // Reports for the same direction may overlap for the entire hold.
+    static final class Dpad {
+        private int buttons;
+        private String hat = "", current = "";
+
+        String update(String action, boolean fromHat, boolean down) {
+            boolean alreadyHeld = held(action);
+            if (fromHat) hat = action;
+            else if (down) buttons |= 1 << direction(action);
+            else buttons &= ~(1 << direction(action));
+            if (!action.isEmpty() && down && !alreadyHeld) current = action;
+            else if (!held(current)) current = "";
+            return current;
+        }
+
+        private boolean held(String action) {
+            return !action.isEmpty() && (hat.equals(action) || (buttons & (1 << direction(action))) != 0);
+        }
+
+        void reset() {
+            buttons = 0;
+            hat = current = "";
+        }
+    }
+
+    static String movement(String current, float x, float y) {
+        float magnitude = Math.max(Math.abs(x), Math.abs(y));
+        if (!(magnitude >= 0.25f)) return "";
+        String next = Math.abs(x) > Math.abs(y) ? (x < 0 ? "left" : "right") : (y < 0 ? "up" : "down");
+        return magnitude > 0.55f || next.equals(current) ? next : "";
+    }
+
     static final class Comb {
         private int teeth;
         private boolean locked, vertical;
@@ -67,6 +136,7 @@ final class Board {
         return t.held() ? "rawEnter" : null;
     }
 
+    boolean enterHeld() { return right.held(); }
     int modifiers() { return mods | (left.held() ? SHIFT : 0); }
     long flickStarted;
 
@@ -74,6 +144,10 @@ final class Board {
         mods = locks = outputMods = 0;
         left.button = left.axis = right.button = right.axis = false;
         caps = nav = false;
+        cancelStick();
+    }
+
+    void cancelStick() {
         blocked = displaced;
         peak = preview = steps = 0;
         stickComb.reset();
@@ -91,6 +165,8 @@ final class Board {
     boolean caps, nav;
     int preview, origin;
     private float peak;
+    private int peakDirection;
+    private long peakStarted;
 
     static int direction(String action) {
         switch (action) {
@@ -142,7 +218,9 @@ final class Board {
         return y < 0 ? 2 : 4;
     }
 
-    String stick(float x, float y) {
+    String stick(float x, float y) { return stick(x, y, 0); }
+
+    String stick(float x, float y, long time) {
         float magnitude = x * x + y * y;
         steps = 0;
         displaced = magnitude >= 0.0084f;
@@ -160,16 +238,33 @@ final class Board {
             return "";
         }
         if (magnitude < 0.075f && peak > 0) {
+            // A quick flick uses the peak; a sustained turn uses the new direction.
+            if (time - flickStarted < DELAY) {
+                preview = peakDirection;
+                flickStarted = peakStarted;
+            }
             String action = FLICKS[preview];
             preview = 0;
             peak = 0;
             selection = origin;
             return action;
         }
-        if (magnitude >= 0.30f && magnitude >= peak) {
+        if (magnitude >= 0.30f) {
             if (peak == 0) origin = selection;
-            peak = magnitude;
-            preview = flick(x, y, 0);
+            int next = flick(x, y, 0);
+            if (preview != next) {
+                if (preview != 0 && time - flickStarted >= DELAY) {
+                    peakDirection = preview;
+                    peakStarted = flickStarted;
+                }
+                flickStarted = time;
+            }
+            if (magnitude >= peak) {
+                peak = magnitude;
+                peakDirection = next;
+                peakStarted = flickStarted;
+            }
+            preview = next;
         }
         return "";
     }
@@ -186,9 +281,7 @@ final class Board {
             selection = saved;
             saved = old;
             nav = false;
-            blocked = displaced;
-            peak = preview = steps = 0;
-            stickComb.reset();
+            cancelStick();
             return "";
         }
         Key key = Layout.KEYS[selection];

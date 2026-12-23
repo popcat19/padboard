@@ -10,6 +10,7 @@
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 Board board = {.selection = START,
+               .select_target = -1,
                .saved = SPACE_INDEX,
                .hover = -1,
                .pressed = -1,
@@ -55,6 +56,15 @@ static unsigned modifier(const char *name) {
   return 0;
 }
 
+bool repeatable(int key, const char *action) {
+  int slot = corner(action);
+  if ((size_t)key >= COUNT(keys) || slot < 0)
+    return false;
+  const char *value = keys[key].values[slot];
+  return *value && !modifier(value) && strcmp(value, "caps") &&
+         strcmp(value, "nav") && strcmp(value, "hide");
+}
+
 unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
 
 static bool active(const char *name) {
@@ -81,11 +91,17 @@ static const char *center(const Key *k, bool label) {
   return s;
 }
 
+void cancel_holds(void) {
+  board.pointer_repeat = (Repeat){0};
+  board.stick_repeat = (Repeat){0};
+  board.select_target = board.pressed = -1;
+  board.drag = board.remote_hold = NULL;
+}
+
 void release_modifiers(void) {
   board.mods = board.locks = board.output_mods = 0;
   board.caps = board.nav = board.shift_held = false;
-  board.drag = NULL;
-  board.pressed = -1;
+  cancel_holds();
   board.dirty = true;
 }
 
@@ -115,6 +131,7 @@ const char *activate(const char *action, bool long_press) {
   }
   if (!strcmp(action, "cycle")) {
     cancel_stick();
+    cancel_holds();
     int old = board.selection;
     board.selection = board.saved;
     board.saved = old;
@@ -127,6 +144,9 @@ const char *activate(const char *action, bool long_press) {
         action = arrows[i];
         break;
       }
+      if (board.preview)
+        cancel_stick();
+      board.select_target = -1;
       board.selection = keys[board.selection].moves[i];
       return "";
     }

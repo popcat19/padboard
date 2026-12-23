@@ -56,6 +56,12 @@ The legend assumes Start toggles, D-pad moves, R3 selects, L3 cycles, L2 holds S
 | `caps`, `nav` | Toggle caps or D-pad cursor navigation. |
 | `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
 
+### Key repeat
+
+Hold for 400 ms to start repeating, then once every 72 ms. Controller buttons act immediately: R3 types, L1 inserts Space, R1 sends Backspace, R2 sends Enter and the D-pad moves the highlight or sends Nav arrows. L2 stays down as Shift; L3, modifiers and toggles never repeat.
+
+For mouse, touch and right-stick flicks, release before 400 ms for one output. Hold the center or a labeled alternate to repeat it without another output on release. Moving into another corner restarts the delay. Dragging Space moves the caret by distance and does not auto-repeat. Modifier holds still lock at 600 ms.
+
 ### Held modifiers
 
 Flick Ctrl to the bottom right to toggle **Meta/Super**. It stays down during typing, mouse operations and highlight changes. Flick the same corner again to release it. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
@@ -72,7 +78,7 @@ On Space, comb left or right for five character steps or up or down for three li
 
 ### Right-stick transport
 
-Send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. While visible, send `cycle` on L3, `select` on R3, `space` on LB, `backspace` on RB and `enter` on R2. Send `shift-down` on L2 press and `shift-up` on release. L2 works independently of the Shift corner and remains held across multiple outputs. Use `probe` to check the socket without changing modifier state. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, peak direction above radius 18000 chooses the alternate on the original key. Release below 9000 commits once. Five seconds without samples cancels the preview.
+Send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. While visible, send `cycle` on L3, `select` on R3, `space` on LB, `backspace` on RB and `enter` on R2. Send `shift-down` on L2 press and `shift-up` on release. L2 works independently of the Shift corner and remains held across multiple outputs. Send `up`, `down`, `left` or `right` for D-pad presses. Kanata sends `repeat-` followed by the original action for held buttons and directions. Padboard ignores `repeat-select` on non-typing keys. Use `probe` to check the socket without changing modifier state. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, radius 18000 starts a flick on the original key. A quick release below 9000 commits the peak direction once. Holding a direction repeats its alternate until release, with no extra output on centering. Five seconds without stick samples cancels the gesture as a safety timeout.
 
 ## Android
 
@@ -85,9 +91,9 @@ export ANDROID_HOME=/path/to/android-sdk
 
 Output: `build/padboard-debug.apk`, package `wine.dawn.padboard`, minimum Android 8. The local debug key stays under `build/android/`. Preserve it for same-signature updates. This IME has no launcher activity. Once installed, enable Padboard under Settings → Keyboard → On-screen keyboard, then choose it in the system input-method picker.
 
-Tap for center, swipe toward a printed alternate and release, or hold Backspace to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the top right for Shift or bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
+Tap for center, swipe toward a printed alternate and release, or hold either to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the top right for Shift or bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
 
-Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace, Start sends the editor action. Right stick previews and commits on release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
+Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace, Start sends the editor action once, even if held. Right stick previews, then repeats on hold or commits on quick release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
 
 ## Checks
 

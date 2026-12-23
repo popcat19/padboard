@@ -2,6 +2,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct {
   int x, y, width;
@@ -9,12 +10,19 @@ typedef struct {
   int moves[4];
 } Key;
 
+typedef struct {
+  int64_t due;
+  bool fired;
+} Repeat;
+
 enum { SHIFT = 1, CTRL = 2, ALT = 4, META = 8 };
 typedef struct {
   int selection, saved, hover, pressed, origin;
   bool caps, nav, closed, dirty, shift_held;
   unsigned mods, locks, output_mods;
-  const char *preview, *drag;
+  const char *preview, *drag, *remote_hold;
+  Repeat pointer_repeat, stick_repeat;
+  int select_target;
 } Board;
 
 typedef struct {
@@ -32,11 +40,17 @@ bool refresh_palette(void);
 bool valid(const char *action);
 const char *dispatch(const char *action);
 const char *activate(const char *action, bool long_press);
+void cancel_holds(void);
 void release_modifiers(void);
 void close_overlay(void);
 const char *flick(double x, double y);
 const char *stick(const char *packet);
 int stick_timeout(void);
+bool repeatable(int key, const char *action);
+int64_t now_ms(void);
+void arm_repeat(Repeat *timer, int key, const char *action, int64_t time);
+int repeat_timeout(int64_t time);
+const char *repeat_due(int64_t time);
 void cancel_stick(void);
 int caret_steps(void);
 int hit(double x, double y, int width, int height);

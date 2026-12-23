@@ -47,9 +47,9 @@ const char *caret_action(const Comb *state, int delta) {
   return delta < 0 ? "cursorLeft" : "cursorRight";
 }
 
-static const char *direction;
-static int64_t deadline, started;
-static int64_t now(void) {
+static const char *peak_direction;
+static int64_t deadline, started, peak_started;
+int64_t now_ms(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
   return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
@@ -57,11 +57,45 @@ static int64_t now(void) {
 int stick_timeout(void) {
   if (!peak)
     return -1;
-  int64_t remaining = deadline - now();
+  int64_t remaining = deadline - now_ms();
   return remaining > 0 ? (int)remaining : 0;
 }
 
+void arm_repeat(Repeat *timer, int key, const char *action, int64_t time) {
+  timer->due = repeatable(key, action) ? time + 400 : 0;
+}
+
+int repeat_timeout(int64_t time) {
+  int64_t due = board.pointer_repeat.due;
+  if (!due || (board.stick_repeat.due && board.stick_repeat.due < due))
+    due = board.stick_repeat.due;
+  return !due ? -1 : due <= time ? 0 : (int)(due - time);
+}
+
+static bool fire(Repeat *timer, int64_t time) {
+  if (!timer->due || time < timer->due)
+    return false;
+  timer->due = time + 72;
+  timer->fired = true;
+  return true;
+}
+
+const char *repeat_due(int64_t time) {
+  if (fire(&board.pointer_repeat, time)) {
+    if (board.pressed != board.selection)
+      board.nav = false;
+    board.selection = board.pressed;
+    return dispatch(board.drag ? board.drag : "select");
+  }
+  if (fire(&board.stick_repeat, time)) {
+    board.selection = board.origin;
+    return dispatch(board.preview);
+  }
+  return "";
+}
+
 static void reset(void) {
+  board.stick_repeat = (Repeat){0};
   if (peak)
     board.dirty = true;
   peak = 0;
@@ -91,10 +125,32 @@ const char *stick(const char *packet) {
     board.dirty = true;
     return "";
   }
-  if (!strcmp(packet, "select") || !strcmp(packet, "enter") ||
-      !strcmp(packet, "cycle") || !strcmp(packet, "space") ||
-      !strcmp(packet, "backspace") || !strcmp(packet, "release"))
+  if (!strcmp(packet, "cycle") || !strcmp(packet, "release"))
     return dispatch(packet);
+  if (!strncmp(packet, "repeat-", 7)) {
+    if (!board.remote_hold || strcmp(packet + 7, board.remote_hold))
+      return "";
+    if (!strcmp(board.remote_hold, "select") &&
+        board.select_target != board.selection) {
+      board.remote_hold = NULL;
+      return "";
+    }
+    return dispatch(board.remote_hold);
+  }
+  static const char *const buttons[] = {"select", "enter", "space", "backspace",
+                                        "left",   "right", "up",    "down"};
+  for (size_t i = 0; i < sizeof(buttons) / sizeof(*buttons); i++) {
+    if (strcmp(packet, buttons[i]))
+      continue;
+    if (peak)
+      cancel_stick();
+    cancel_holds();
+    if (strcmp(packet, "select") || repeatable(board.selection, packet)) {
+      board.remote_hold = buttons[i];
+      board.select_target = board.selection;
+    }
+    return dispatch(buttons[i]);
+  }
   if (!strcmp(packet, "probe"))
     return "";
   if (!strcmp(packet, "reset"))
@@ -109,7 +165,8 @@ const char *stick(const char *packet) {
     return "";
   if (stick_timeout() == 0)
     cancel_stick();
-  deadline = now() + 5000;
+  int64_t time = now_ms();
+  deadline = time + 5000;
   long magnitude = x * x + y * y;
   displaced = magnitude >= 3000L * 3000;
   if (blocked) {
@@ -123,25 +180,46 @@ const char *stick(const char *packet) {
       return "";
     }
     int delta = comb(&stick_comb, x, -y, 32767, 32767);
+    if (delta)
+      cancel_holds();
     steps = abs(delta);
     return caret_action(&stick_comb, delta);
   }
   if (magnitude < 9000L * 9000 && peak) {
+    bool fired = board.stick_repeat.fired;
+    bool quick = time - started < 400;
+    const char *direction = quick ? peak_direction : board.preview;
+    bool lock = time - (quick ? peak_started : started) >= 600;
     reset();
+    if (fired)
+      return "";
     board.selection = board.origin;
-    return activate(direction, now() - started >= 600);
+    return activate(direction, lock);
   }
-  if (magnitude >= 18000L * 18000 && magnitude >= peak) {
-    if (!peak)
+  if (magnitude >= 18000L * 18000) {
+    if (!peak) {
       board.origin = board.selection;
-    // Keep the full vector when the two axes arrive in separate packets.
-    peak = magnitude;
-    direction = flick(x, y);
-    if (!board.preview || strcmp(board.preview, direction)) {
-      started = now();
-      board.dirty = true;
+      cancel_holds();
     }
-    board.preview = direction;
+    // Preserve the peak for quick flicks, but follow a held turn below it.
+    const char *next = flick(x, y);
+    if (!board.preview || strcmp(board.preview, next)) {
+      // Recentring can arrive as two axis events. Keep the held direction
+      // and its lock time through that brief intermediate direction.
+      if (board.preview && time - started >= 400) {
+        peak_direction = board.preview;
+        peak_started = started;
+      }
+      started = time;
+      arm_repeat(&board.stick_repeat, board.origin, next, time);
+      board.dirty = true;
+      board.preview = next;
+    }
+    if (magnitude >= peak) {
+      peak = magnitude;
+      peak_direction = next;
+      peak_started = started;
+    }
   }
   return "";
 }

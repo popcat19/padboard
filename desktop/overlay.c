@@ -180,11 +180,14 @@ static int at(wl_fixed_t x, wl_fixed_t y) {
              height);
 }
 static void press(int key, wl_fixed_t x, wl_fixed_t y) {
+  cancel_stick();
+  cancel_holds();
   pointer_comb = (Comb){0};
   combed = false;
   start_x = x;
   start_y = y;
   pressed_at = millis();
+  arm_repeat(&board.pointer_repeat, key, "select", now_ms());
   board.pressed = key;
   board.drag = NULL;
   board.dirty = true;
@@ -197,6 +200,7 @@ static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
     int delta = comb(&pointer_comb, dx, -dy, space_travel(width, height), 36);
     if (delta) {
       combed = true;
+      board.pointer_repeat.due = 0;
       board.nav = false;
       board.selection = board.pressed;
       const char *action = caret_action(&pointer_comb, delta);
@@ -209,12 +213,14 @@ static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
   if (next != board.drag) {
     pressed_at = millis();
     board.drag = next;
+    arm_repeat(&board.pointer_repeat, board.pressed, next ? next : "select",
+               now_ms());
     board.dirty = true;
   }
 }
 
 static void release(bool commit) {
-  if (commit && !combed && board.pressed >= 0) {
+  if (commit && !combed && !board.pointer_repeat.fired && board.pressed >= 0) {
     if (board.pressed != board.selection)
       board.nav = false;
     board.selection = board.pressed;
@@ -224,6 +230,7 @@ static void release(bool commit) {
       type_key(text);
     sync_keys(modifiers());
   }
+  board.pointer_repeat = (Repeat){0};
   board.pressed = -1;
   board.drag = NULL;
   board.dirty = true;

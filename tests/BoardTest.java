@@ -66,7 +66,8 @@ public final class BoardTest {
         board.apply("shift");
         expect(board.trigger(false, false, 0.31f), "rawEnter");
         if (board.trigger(false, false, 0.25f) != null || board.trigger(false, true, 1) != null
-                || board.trigger(false, false, 0) != null || board.trigger(false, true, 0) != null)
+                || board.trigger(false, false, 0) != null || !board.enterHeld()
+                || board.trigger(false, true, 0) != null || board.enterHeld())
             throw new AssertionError("duplicate Enter");
         expect(board.trigger(false, true, 1), "rawEnter");
         board.trigger(true, false, 1);
@@ -77,7 +78,91 @@ public final class BoardTest {
         expect(board.trigger(false, true, 1), "rawEnter");
     }
 
+    private static void repeat() {
+        Board.Repeat hold = new Board.Repeat();
+        Board board = new Board();
+        for (String value : new String[]{"", "shift", "alt", "ctrl", "meta", "caps", "nav", "cycle", "hide", "release"}) {
+            if (Board.repeatable(value)) throw new AssertionError("repeating " + value);
+        }
+        for (String value : new String[]{"g", "space", "backspace", "enter", "rawEnter", "delete", "F5", "tab",
+                "escape", "cursorUp", "left", "right", "up", "down"}) {
+            if (!Board.repeatable(value)) throw new AssertionError("not repeating " + value);
+        }
+        hold.arm(1, "select", 100);
+        if (hold.tick(499) != null || hold.fired || !hold.owns(1)) throw new AssertionError("early touch");
+        hold.cancel();
+        if (hold.tick(500) != null || hold.fired) throw new AssertionError("quick tap");
+        hold.arm(1, "select", 600);
+        hold.arm(1, "flick-ne", 900);
+        if (hold.tick(1000) != null || hold.deadline() != 1300) throw new AssertionError("gesture change");
+        expect(board.apply(hold.tick(1300)), "F5");
+        if (!hold.fired || hold.tick(1371) != null) throw new AssertionError("flick interval");
+        expect(board.apply(hold.tick(1372)), "F5");
+        hold.cancel();
+        if (!hold.fired || hold.tick(1500) != null) throw new AssertionError("duplicate release");
+        hold.reset();
+        if (hold.fired || hold.deadline() != 0 || hold.owns(1)) throw new AssertionError("reset");
+        board.trigger(true, true, 1);
+        expect(board.apply("select"), "G");
+        hold.arm(2, "select", 0);
+        expect(board.apply(hold.tick(400)), "G");
+        board.trigger(true, true, 0);
+        expect(board.apply(hold.tick(472)), "g");
+        hold.arm(3, "right", 500);
+        if (hold.owns(2)) throw new AssertionError("wrong owner");
+        board.apply("right");
+        board.apply(hold.tick(900));
+        expect(board.apply("select"), "j");
+        board.selection = Layout.SPACE_INDEX + 1;
+        board.apply("select");
+        expect(board.apply(hold.tick(972)), "cursorRight");
+        expect(board.apply(hold.tick(1044)), "cursorRight");
+        board.release();
+        board.selection = 0;
+        expect(board.stick(1, -1, 0), "");
+        expect(board.stick(-0.6f, 0.6f, 200), "");
+        if (board.preview != 3 || board.flickStarted != 200) throw new AssertionError("turn below peak");
+        expect(board.stick(-0.7f, 0.7f, 400), "");
+        if (board.flickStarted != 200) throw new AssertionError("stable flick restarted");
+        expect(board.stick(0, 0, 600), "flick-sw");
+        board.stick(1, -1, 700);
+        board.stick(-0.6f, 0.6f, 750);
+        expect(board.stick(0, 0, 800), "flick-ne");
+        board.stick(1, -1, 900);
+        board.stick(0, -1, 1600);
+        expect(board.stick(0, 0, 1608), "flick-ne");
+        if (board.flickStarted != 900) throw new AssertionError("split-axis release lost modifier hold");
+        board.stick(1, -1, 1700);
+        board.cancelStick();
+        expect(board.stick(1, -1, 1800), "");
+        expect(board.stick(0, 0, 1900), "");
+    }
+
+    private static void movement() {
+        Board.Dpad dpad = new Board.Dpad();
+        expect(dpad.update("left", true, true), "left");
+        expect(dpad.update("left", false, true), "left");
+        expect(dpad.update("", true, false), "left");
+        expect(dpad.update("left", false, false), "");
+        expect(dpad.update("up", false, true), "up");
+        expect(dpad.update("up", true, true), "up");
+        expect(dpad.update("up", false, false), "up");
+        expect(dpad.update("right", true, true), "right");
+        expect(dpad.update("", true, false), "");
+        dpad.update("down", false, true);
+        dpad.reset();
+        expect(dpad.update("", true, false), "");
+        expect(Board.movement("", 0.5f, 0), "");
+        expect(Board.movement("", -0.6f, 0), "left");
+        expect(Board.movement("left", -0.3f, 0), "left");
+        expect(Board.movement("left", 0.4f, 0), "");
+        expect(Board.movement("left", 0, -0.9f), "up");
+        expect(Board.movement("up", 0, 0.2f), "");
+    }
+
     public static void main(String[] args) {
+        repeat();
+        movement();
         triggers();
         corners();
         if (Palette.hue(0xff808080) != 20 || Palette.hue(0xffff0000) != 29

@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -22,7 +23,8 @@ final class Keyboard extends View {
     private int pressed = -1, pointer = -1, gesture;
     private float originX, originY;
     private long gestureSince;
-    private boolean repeated, dragged;
+    private boolean dragged;
+    private final Board.Repeat hold = new Board.Repeat();
     private final Board.Comb drag = new Board.Comb();
     private float halfSpace, verticalTravel;
 
@@ -30,15 +32,40 @@ final class Keyboard extends View {
         int steps = drag.sample(x - originX, y - originY, halfSpace, verticalTravel);
         if (steps == 0) return;
         dragged = true;
+        cancelRepeat();
         ime.board().selection = pressed;
         ime.moveCaret(drag.arrow(steps), steps);
     }
+
+    private void cancelRepeat() {
+        removeCallbacks(repeat);
+        hold.cancel();
+    }
+
+    private void preview(int next, long time) {
+        cancelRepeat();
+        gesture = next;
+        gestureSince = time;
+        if (Board.repeatable(Layout.KEYS[pressed].values[next])) {
+            String value = Layout.KEYS[pressed].values[next];
+            hold.arm(pressed, value.equals("enter") ? "rawEnter" : Board.FLICKS[next], time);
+            schedule();
+        }
+        invalidate();
+    }
+
+    private void schedule() {
+        if (hold.owns(pressed)) postDelayed(repeat, Math.max(0, hold.deadline() - SystemClock.uptimeMillis()));
+    }
+
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
-            if (pressed < 0 || gesture != 0) return;
-            repeated = true;
-            ime.runAction("backspace");
-            postDelayed(this, 72);
+            String action = hold.tick(SystemClock.uptimeMillis());
+            if (action != null) {
+                ime.board().selection = pressed;
+                ime.runAction(action);
+            }
+            schedule();
         }
     };
 
@@ -71,9 +98,10 @@ final class Keyboard extends View {
 
     void reset() {
         removeCallbacks(repeat);
+        hold.reset();
         pressed = pointer = -1;
         gesture = 0;
-        repeated = dragged = false;
+        dragged = false;
         drag.reset();
         invalidate();
     }
@@ -171,13 +199,13 @@ final class Keyboard extends View {
         }
         if (action == MotionEvent.ACTION_DOWN) {
             reset();
-            gestureSince = event.getEventTime();
             originX = event.getX();
             originY = event.getY();
             for (int i = 0; i < Layout.KEYS.length; i++) {
                 Key key = Layout.KEYS[i];
                 locate(key);
                 if (!bounds.contains(originX, originY)) continue;
+                ime.beginTouch();
                 pressed = i;
                 if (i == Layout.SPACE_INDEX) {
                     halfSpace = Math.max(dp, bounds.width() / 2);
@@ -185,7 +213,7 @@ final class Keyboard extends View {
                 }
                 pointer = event.getPointerId(0);
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                if (key.values[0].equals("backspace")) postDelayed(repeat, 400);
+                preview(0, event.getEventTime());
                 break;
             }
             return true;
@@ -200,16 +228,13 @@ final class Keyboard extends View {
             dragSpace(event.getX(index), event.getY(index));
         } else {
             int next = Board.flick(dx, dy, 12 * dp);
-            if (next != gesture) gestureSince = event.getEventTime();
-            gesture = next;
+            if (next != gesture) preview(next, event.getEventTime());
         }
-        if (gesture != 0) removeCallbacks(repeat);
-        invalidate();
         if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
                 && index == event.getActionIndex()) {
-            if (!repeated && !dragged) {
+            if (!hold.fired && !dragged) {
                 ime.board().selection = pressed;
-                ime.runAction(Board.FLICKS[gesture], event.getEventTime() - gestureSince >= 600);
+                ime.runAction(Board.FLICKS[gesture], event.getEventTime() - gestureSince >= Board.LOCK);
             }
             reset();
         }

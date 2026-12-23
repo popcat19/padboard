@@ -8,6 +8,8 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.KeyCharacterMap;
 import android.view.MotionEvent;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -23,11 +25,12 @@ public final class Padboard extends InputMethodService implements InputManager.I
     private String buttonModifier;
     private int controllerId = -1;
     private Keyboard keyboard;
-    private boolean moved;
-    private String hat = "";
-    private String lastDirection = "";
-    private long lastTime;
-    private boolean lastWasHat;
+    private static final int DPAD = -1, MOVE = -2, FLICK = -3;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Board.Repeat hold = new Board.Repeat();
+    private final Board.Dpad dpad = new Board.Dpad();
+    private String direction = "", movement = "";
+    private boolean flickRepeated;
     private Board board = new Board();
     private final SparseBooleanArray consumed = new SparseBooleanArray();
 
@@ -49,6 +52,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
     }
 
     @Override public View onCreateInputView() {
+        if (keyboard != null) keyboard.reset();
         keyboard = new Keyboard(this);
         return keyboard;
     }
@@ -60,8 +64,6 @@ public final class Padboard extends InputMethodService implements InputManager.I
         clearInput();
         super.onStartInputView(info, restarting);
         board = new Board();
-        moved = false;
-        hat = lastDirection = "";
         if (keyboard != null) {
             keyboard.refreshPalette();
             keyboard.reset();
@@ -94,8 +96,10 @@ public final class Padboard extends InputMethodService implements InputManager.I
         syncModifiers(heldEditor, 0);
         controllerId = modifierButton = -1;
         buttonModifier = null;
-        moved = false;
-        hat = lastDirection = "";
+        cancelRepeat();
+        dpad.reset();
+        direction = movement = "";
+        flickRepeated = false;
         consumed.clear();
     }
 
@@ -132,7 +136,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
             return;
         }
         if (editor == null) {
-            board.release();
+            clearInput();
             return;
         }
         try {
@@ -207,12 +211,64 @@ public final class Padboard extends InputMethodService implements InputManager.I
         editor.sendKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP));
     }
 
-    private void move(String action, boolean fromHat, long time) {
-        if (lastWasHat != fromHat && lastDirection.equals(action) && Math.abs(time - lastTime) < 50) return;
-        lastDirection = action;
-        lastTime = time;
-        lastWasHat = fromHat;
+    private void cancelRepeat() {
+        handler.removeCallbacks(repeat);
+        hold.reset();
+    }
+
+    private void stop(int source) {
+        if (hold.owns(source)) cancelRepeat();
+    }
+
+    private final Runnable repeat = new Runnable() {
+        @Override public void run() {
+            if (!isInputViewShown()) {
+                clearInput();
+                return;
+            }
+            String action = hold.tick(SystemClock.uptimeMillis());
+            if (action != null) {
+                if (hold.owns(FLICK)) {
+                    flickRepeated = true;
+                    board.selection = board.origin;
+                }
+                runAction(action);
+            }
+            if (hold.deadline() != 0) handler.postAtTime(this, hold.deadline());
+        }
+    };
+
+    void beginTouch() {
+        cancelRepeat();
+        board.cancelStick();
+    }
+
+    private void beginControllerAction() {
+        if (keyboard != null) keyboard.reset();
+        cancelRepeat();
+    }
+
+    private void arm(int source, String action, long time) {
+        hold.arm(source, action, time);
+        handler.postAtTime(repeat, hold.deadline());
+    }
+
+    private void press(int source, String action, long time) {
+        beginControllerAction();
+        if (board.preview != 0) board.cancelStick();
+        String value = action.equals("select") ? Layout.KEYS[board.selection].values[0] : action;
+        if (source != KeyEvent.KEYCODE_BUTTON_START && Board.repeatable(value)) {
+            arm(source, value.equals("enter") ? "rawEnter" : action, time);
+        }
         runAction(action);
+    }
+
+    private void dpad(String action, boolean fromHat, boolean down, long time) {
+        String next = dpad.update(action, fromHat, down);
+        if (next.equals(direction)) return;
+        direction = next;
+        if (next.isEmpty()) stop(DPAD);
+        else press(DPAD, next, time);
     }
 
     void moveCaret(String arrow, int steps) {
@@ -221,24 +277,52 @@ public final class Padboard extends InputMethodService implements InputManager.I
 
     private void rightStick(float x, float y, long time) {
         int previous = board.preview;
-        String action = board.stick(x, y);
-        if (board.preview != 0 && board.preview != previous) board.flickStarted = time;
-        if (board.steps != 0) moveCaret(action, board.steps);
-        else runAction(action, previous != 0 && time - board.flickStarted >= 600);
+        String action = board.stick(x, y, time);
+        if (board.steps != 0) {
+            beginControllerAction();
+            moveCaret(action, board.steps);
+        } else if (board.preview != previous) {
+            if (board.preview == 0) {
+                stop(FLICK);
+                if (!flickRepeated) runAction(action, time - board.flickStarted >= Board.LOCK);
+                flickRepeated = false;
+            } else {
+                if (previous == 0) flickRepeated = false;
+                beginControllerAction();
+                if (Board.repeatable(Layout.KEYS[board.origin].values[board.preview])) {
+                    arm(FLICK, Board.FLICKS[board.preview], time);
+                }
+            }
+            if (keyboard != null) keyboard.invalidate();
+        }
     }
 
-    private void trigger(boolean left, boolean digital, float value) {
+    private void trigger(boolean left, boolean digital, float value, long time) {
         String action = board.trigger(left, digital, value);
-        if (action != null) runAction(action);
+        if (left) {
+            if (action != null) runAction(action);
+        } else if (action != null) press(KeyEvent.KEYCODE_BUTTON_R2, action, time);
+        else if (!board.enterHeld()) stop(KeyEvent.KEYCODE_BUTTON_R2);
     }
 
     private void sample(MotionEvent event, int index) {
+        long time = index < 0 ? event.getEventTime() : event.getHistoricalEventTime(index);
         trigger(true, false, Math.max(axis(event, MotionEvent.AXIS_LTRIGGER, index),
-                axis(event, MotionEvent.AXIS_BRAKE, index)));
+                axis(event, MotionEvent.AXIS_BRAKE, index)), time);
         trigger(false, false, Math.max(axis(event, MotionEvent.AXIS_RTRIGGER, index),
-                axis(event, MotionEvent.AXIS_GAS, index)));
-        rightStick(axis(event, MotionEvent.AXIS_Z, index), axis(event, MotionEvent.AXIS_RZ, index),
-                index < 0 ? event.getEventTime() : event.getHistoricalEventTime(index));
+                axis(event, MotionEvent.AXIS_GAS, index)), time);
+        rightStick(axis(event, MotionEvent.AXIS_Z, index), axis(event, MotionEvent.AXIS_RZ, index), time);
+        if (controllerId != event.getDeviceId()) return;
+        String hat = Board.hat(axis(event, MotionEvent.AXIS_HAT_X, index),
+                axis(event, MotionEvent.AXIS_HAT_Y, index));
+        dpad(hat, true, !hat.isEmpty(), time);
+        String next = Board.movement(movement, axis(event, MotionEvent.AXIS_X, index),
+                axis(event, MotionEvent.AXIS_Y, index));
+        if (!next.equals(movement)) {
+            movement = next;
+            if (next.isEmpty()) stop(MOVE);
+            else press(MOVE, next, time);
+        }
     }
 
     private static float axis(MotionEvent event, int axis, int index) {
@@ -246,22 +330,20 @@ public final class Padboard extends InputMethodService implements InputManager.I
     }
 
     @Override public boolean onGenericMotionEvent(MotionEvent event) {
-        if (!isInputViewShown() || !event.isFromSource(InputDevice.SOURCE_JOYSTICK)
-                || event.getAction() != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event);
-        controllerId = event.getDeviceId();
-        for (int i = 0; i < event.getHistorySize(); i++) sample(event, i);
-        sample(event, -1);
-        String next = Board.hat(event.getAxisValue(MotionEvent.AXIS_HAT_X),
-                event.getAxisValue(MotionEvent.AXIS_HAT_Y));
-        if (!next.equals(hat) && !next.isEmpty()) move(next, true, event.getEventTime());
-        hat = next;
-        float x = event.getAxisValue(MotionEvent.AXIS_X);
-        float y = event.getAxisValue(MotionEvent.AXIS_Y);
-        if (Math.abs(x) < 0.25 && Math.abs(y) < 0.25) moved = false;
-        if (!moved && Math.max(Math.abs(x), Math.abs(y)) > 0.55) {
-            moved = true;
-            runAction(Math.abs(x) > Math.abs(y) ? (x < 0 ? "left" : "right") : (y < 0 ? "up" : "down"));
+        if (!isInputViewShown() || !event.isFromSource(InputDevice.SOURCE_JOYSTICK))
+            return super.onGenericMotionEvent(event);
+        if (event.getAction() == MotionEvent.ACTION_CANCEL && event.getDeviceId() == controllerId) {
+            clearInput();
+            return true;
         }
+        if (event.getAction() != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event);
+        if (controllerId != -1 && controllerId != event.getDeviceId()) clearInput();
+        controllerId = event.getDeviceId();
+        for (int i = 0; i < event.getHistorySize(); i++) {
+            sample(event, i);
+            if (controllerId != event.getDeviceId()) return true;
+        }
+        sample(event, -1);
         return true;
     }
 
@@ -296,35 +378,40 @@ public final class Padboard extends InputMethodService implements InputManager.I
         if (action == null || !controller || !isInputViewShown()) {
             return super.onKeyDown(code, event);
         }
+        if (event.getRepeatCount() != 0) return true;
+        if (controllerId != -1 && controllerId != event.getDeviceId()) clearInput();
         controllerId = event.getDeviceId();
+        if (consumed.get(code)) return true;
         consumed.put(code, true);
         if (action.equals("trigger")) {
-            if (event.getRepeatCount() == 0) trigger(code == KeyEvent.KEYCODE_BUTTON_L2, true, 1);
+            trigger(code == KeyEvent.KEYCODE_BUTTON_L2, true, 1, event.getEventTime());
             return true;
         }
         String center = Layout.KEYS[board.selection].values[0];
-        if (action.equals("select") && event.getRepeatCount() == 0 && Board.modifier(center) != 0) {
+        if (action.equals("select") && Board.modifier(center) != 0) {
+            beginControllerAction();
+            board.cancelStick();
             modifierButton = code;
             buttonModifier = center;
             return true;
         }
-        if (event.getRepeatCount() == 0 || Board.direction(action) >= 0 || action.equals("backspace")) {
-            if (Board.direction(action) >= 0) move(action, false, event.getEventTime());
-            else runAction(action);
-        }
+        if (Board.direction(action) >= 0) dpad(action, false, true, event.getEventTime());
+        else press(code, action, event.getEventTime());
         return true;
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent event) {
-        if (!consumed.get(code)) return super.onKeyUp(code, event);
+        if (controllerId != event.getDeviceId() || !consumed.get(code)) return super.onKeyUp(code, event);
         consumed.delete(code);
         if (code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2) {
-            trigger(code == KeyEvent.KEYCODE_BUTTON_L2, true, 0);
-        }
+            trigger(code == KeyEvent.KEYCODE_BUTTON_L2, true, 0, event.getEventTime());
+        } else if (Board.direction(control(code)) >= 0) {
+            dpad(control(code), false, false, event.getEventTime());
+        } else stop(code);
         if (code == modifierButton) {
             modifierButton = -1;
             if (!event.isCanceled() && isInputViewShown()) {
-                runAction(buttonModifier, event.getEventTime() - event.getDownTime() >= 600);
+                runAction(buttonModifier, event.getEventTime() - event.getDownTime() >= Board.LOCK);
             }
             buttonModifier = null;
         }
