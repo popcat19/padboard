@@ -86,9 +86,17 @@ const char *flick(double x, double y) {
 
 const char *stick(const char *packet) {
   steps = 0;
-  if (!strcmp(packet, "cycle") || !strcmp(packet, "space") ||
+  if (!strcmp(packet, "shift-down") || !strcmp(packet, "shift-up")) {
+    board.shift_held = !strcmp(packet, "shift-down");
+    board.dirty = true;
+    return "";
+  }
+  if (!strcmp(packet, "select") || !strcmp(packet, "enter") ||
+      !strcmp(packet, "cycle") || !strcmp(packet, "space") ||
       !strcmp(packet, "backspace") || !strcmp(packet, "release"))
     return dispatch(packet);
+  if (!strcmp(packet, "probe"))
+    return "";
   if (!strcmp(packet, "reset"))
     return dispatch("release");
   char *end;

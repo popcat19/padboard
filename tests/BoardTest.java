@@ -49,7 +49,36 @@ public final class BoardTest {
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("Shift unlock");
     }
 
+    private static void triggers() {
+        Board board = new Board();
+        expect(board.trigger(true, true, 1), "");
+        expect(board.apply("select"), "G");
+        expect(board.apply("select"), "G");
+        board.trigger(true, false, 0.8f);
+        board.trigger(true, true, 0);
+        expect(board.apply("select"), "G");
+        expect(board.trigger(true, false, 0), "");
+        expect(board.apply("select"), "g");
+        board.apply("shift", true);
+        board.trigger(true, false, 1);
+        board.trigger(true, false, 0);
+        expect(board.apply("select"), "G");
+        board.apply("shift");
+        expect(board.trigger(false, false, 0.31f), "rawEnter");
+        if (board.trigger(false, false, 0.25f) != null || board.trigger(false, true, 1) != null
+                || board.trigger(false, false, 0) != null || board.trigger(false, true, 0) != null)
+            throw new AssertionError("duplicate Enter");
+        expect(board.trigger(false, true, 1), "rawEnter");
+        board.trigger(true, false, 1);
+        expect(board.apply("rawEnter"), "rawEnter");
+        if (board.outputMods != Board.SHIFT) throw new AssertionError("Shift+Enter");
+        board.release();
+        if (board.modifiers() != 0) throw new AssertionError("stuck Shift");
+        expect(board.trigger(false, true, 1), "rawEnter");
+    }
+
     public static void main(String[] args) {
+        triggers();
         corners();
         if (Palette.hue(0xff808080) != 20 || Palette.hue(0xffff0000) != 29
                 || Layout.COLORS[20][Layout.LABEL] != 0xfff8a4a3

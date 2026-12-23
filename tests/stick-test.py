@@ -25,6 +25,11 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     run("status")
     if run("select") != "g":
         raise AssertionError("Datagram cycle did not restore G")
+    for packet, expected in [(b"shift-down", "G"), (b"shift-up", "g")]:
+        client.send(packet)
+        run("status")
+        if [run("select"), run("select")] != [expected, expected]:
+            raise AssertionError(f"{packet} did not update held Shift")
     for packet in [b"release", b"reset", b"space", b"backspace"]:
         run("shift")
         client.send(packet)

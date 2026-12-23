@@ -55,23 +55,26 @@ static unsigned modifier(const char *name) {
   return 0;
 }
 
+unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
+
 static bool active(const char *name) {
-  return (modifier(name) & board.mods) ||
+  return (modifier(name) & modifiers()) ||
          (!strcmp(name, "caps") && board.caps) ||
          (!strcmp(name, "nav") && board.nav);
 }
 
 static const char *center(const Key *k, bool label) {
   const char *s = label ? k->labels[0] : k->values[0];
-  if (board.mods & ~SHIFT)
+  unsigned mods = modifiers();
+  if (mods & ~SHIFT)
     return s;
-  if (board.mods & SHIFT)
+  if (mods & SHIFT)
     for (size_t i = 0; i < COUNT(shifted); i++)
       if (!strcmp(s, shifted[i][0]))
         return shifted[i][1];
   static char upper[2];
   if (strlen(s) == 1 && islower((unsigned char)*s) &&
-      (board.caps != !!(board.mods & SHIFT))) {
+      (board.caps != !!(mods & SHIFT))) {
     upper[0] = (char)toupper((unsigned char)*s);
     return upper;
   }
@@ -80,7 +83,7 @@ static const char *center(const Key *k, bool label) {
 
 void release_modifiers(void) {
   board.mods = board.locks = board.output_mods = 0;
-  board.caps = board.nav = false;
+  board.caps = board.nav = board.shift_held = false;
   board.drag = NULL;
   board.pressed = -1;
   board.dirty = true;
@@ -148,8 +151,8 @@ const char *activate(const char *action, bool long_press) {
   else if (!strcmp(action, "nav"))
     board.nav = !board.nav;
   else {
-    board.output_mods = board.mods;
-    if (board.mods == SHIFT && strlen(action) == 1)
+    board.output_mods = modifiers();
+    if (board.output_mods == SHIFT && strlen(action) == 1)
       board.output_mods = 0;
     board.mods = board.locks;
     return action;
@@ -278,26 +281,29 @@ void draw(unsigned char *data, int width, int height) {
            font, on);
     }
   }
-  const char *footer = width < 560
-                           ? "L3 Type   /   R3 Cycle   /   R Flick"
-                           : "Padboard     /     D-pad  Move     /     L3  "
-                             "Type     /     R3  Cycle     /     R  Flick     "
-                             "/     Start  Close";
+  const char *footer =
+      width < 560
+          ? "R3 Type   /   L3 Cycle   /   L2 Shift   /   R2 Enter"
+          : "D-pad  Move    /    R3  Type    /    L3  Cycle    /    R  Flick   "
+            " /    L2  Shift    /    R2  Enter    /    Start  Close";
   if (board.selection == SPACE_INDEX)
-    footer = width < 450 ? "R   5 across / 3 vertical   ·   R3 Cycle"
-                         : "R   5 across / 3 vertical     /     R3   Cycle     "
-                           "/     L3   Space";
+    footer = width < 450 ? "R   5 across / 3 vertical   ·   L3 Cycle"
+                         : "R   5 across / 3 vertical     /     L3   Cycle     "
+                           "/     R3   Space";
   if (board.nav)
     footer = width < 400
                  ? "Navigation   /   Select nav to exit"
-                 : "Navigation    /    D-pad  Cursor    /    L3 on nav to exit";
+                 : "Navigation    /    D-pad  Cursor    /    R3 on nav to exit";
   char state[96] = {0};
-  if (board.mods) {
+  if (modifiers()) {
     const char *labels[] = {"Shift", "Ctrl", "Alt", "Meta"};
     for (unsigned i = 0; i < 4; i++)
-      if (board.mods & (1u << i)) {
+      if (modifiers() & (1u << i)) {
         strcat(state, labels[i]);
-        strcat(state, board.locks & (1u << i) ? " [lock]   " : " [once]   ");
+        if (i == 0 && board.shift_held)
+          strcat(state, " [held]   ");
+        else
+          strcat(state, board.locks & (1u << i) ? " [lock]   " : " [once]   ");
       }
     footer = state;
   }

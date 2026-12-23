@@ -37,10 +37,10 @@ The executable needs a Wayland session with layer-shell and virtual-keyboard sup
 Bind Kanata's virtual keys in Hyprland to the absolute executable path with one action argument. For example, if Start emits F20:
 
 ```ini
-bind = , F20, exec, /home/popcat19/projects/padboard/padboard toggle
+bind = , F20, exec, $HOME/projects/padboard/padboard toggle
 ```
 
-The legend assumes Start toggles, D-pad moves, L3 selects, R3 cycles, left stick moves the pointer, A clicks and right stick flicks. These mappings live outside this repo. Gate other desktop bindings on `status` to preserve normal controls when hidden. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. Release to send it from the original key. A short tap sends the center.
+The legend assumes Start toggles, D-pad moves, R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, left stick moves the pointer, A clicks and right stick flicks. These mappings live outside this repo. Gate other desktop bindings on `status` to preserve normal controls when hidden. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. Release to send it from the original key. A short tap sends the center.
 
 | Action | Behavior |
 | --- | --- |
@@ -66,13 +66,13 @@ These rules use Unexpected Keyboard’s [default timeout and disabled double-tap
 
 ### Two highlights and Space combing
 
-The filled highlight starts on G. The outlined highlight starts on Space. R3 swaps them, preserving each position while the keyboard is open. Move either highlight to any key when active. Cycling during a stick gesture cancels it until the stick returns to center.
+The filled highlight starts on G. The outlined highlight starts on Space. L3 swaps them, preserving each position while the keyboard is open. Move either highlight to any key when active. Cycling during a stick gesture cancels it until the stick returns to center.
 
 On Space, comb left or right for five character steps or up or down for three line steps. The first step locks the axis until centered. Returning inward is silent. Pull back from the horizontal rim to 60%, then push out again for two more steps. Each threshold rearms 3% below its crossing. Crossing center reverses direction. Holding or releasing adds no steps. Touch and pointer drags measure from the press point. Tap for a space.
 
 ### Right-stick transport
 
-Send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. Send `cycle` on R3, `space` on LB and `backspace` on RB while visible. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, peak direction above radius 18000 chooses the alternate on the original key. Release below 9000 commits once. Five seconds without samples cancels the preview.
+Send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. While visible, send `cycle` on L3, `select` on R3, `space` on LB, `backspace` on RB and `enter` on R2. Send `shift-down` on L2 press and `shift-up` on release. L2 works independently of the Shift corner and remains held across multiple outputs. Use `probe` to check the socket without changing modifier state. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, peak direction above radius 18000 chooses the alternate on the original key. Release below 9000 commits once. Five seconds without samples cancels the preview.
 
 ## Android
 
@@ -87,7 +87,7 @@ Output: `build/padboard-debug.apk`, package `wine.dawn.padboard`, minimum Androi
 
 Tap for center, swipe toward a printed alternate and release, or hold Backspace to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the top right for Shift or bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
 
-Gamepad while visible: D-pad or left stick moves, A or L3 selects, R3 cycles, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace, Start sends the editor action. Right stick previews and commits on release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
+Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace, Start sends the editor action. Right stick previews and commits on release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
 
 ## Checks
 

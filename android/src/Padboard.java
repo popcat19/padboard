@@ -138,7 +138,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
         try {
             if (!output.isEmpty()) sendOutput(editor, output);
         } finally {
-            syncModifiers(editor, board.mods);
+            syncModifiers(editor, board.modifiers());
         }
     }
 
@@ -175,6 +175,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
             case "cursorDown": code = KeyEvent.KEYCODE_DPAD_DOWN; break;
             case "backspace": code = KeyEvent.KEYCODE_DEL; break;
             case "delete": code = KeyEvent.KEYCODE_FORWARD_DEL; break;
+            case "rawEnter":
             case "enter": code = KeyEvent.KEYCODE_ENTER; break;
             case "tab": code = KeyEvent.KEYCODE_TAB; break;
             case "escape": code = KeyEvent.KEYCODE_ESCAPE; break;
@@ -226,10 +227,30 @@ public final class Padboard extends InputMethodService implements InputManager.I
         else runAction(action, previous != 0 && time - board.flickStarted >= 600);
     }
 
+    private void trigger(boolean left, boolean digital, float value) {
+        String action = board.trigger(left, digital, value);
+        if (action != null) runAction(action);
+    }
+
+    private void sample(MotionEvent event, int index) {
+        trigger(true, false, Math.max(axis(event, MotionEvent.AXIS_LTRIGGER, index),
+                axis(event, MotionEvent.AXIS_BRAKE, index)));
+        trigger(false, false, Math.max(axis(event, MotionEvent.AXIS_RTRIGGER, index),
+                axis(event, MotionEvent.AXIS_GAS, index)));
+        rightStick(axis(event, MotionEvent.AXIS_Z, index), axis(event, MotionEvent.AXIS_RZ, index),
+                index < 0 ? event.getEventTime() : event.getHistoricalEventTime(index));
+    }
+
+    private static float axis(MotionEvent event, int axis, int index) {
+        return index < 0 ? event.getAxisValue(axis) : event.getHistoricalAxisValue(axis, index);
+    }
+
     @Override public boolean onGenericMotionEvent(MotionEvent event) {
         if (!isInputViewShown() || !event.isFromSource(InputDevice.SOURCE_JOYSTICK)
                 || event.getAction() != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event);
         controllerId = event.getDeviceId();
+        for (int i = 0; i < event.getHistorySize(); i++) sample(event, i);
+        sample(event, -1);
         String next = Board.hat(event.getAxisValue(MotionEvent.AXIS_HAT_X),
                 event.getAxisValue(MotionEvent.AXIS_HAT_Y));
         if (!next.equals(hat) && !next.isEmpty()) move(next, true, event.getEventTime());
@@ -241,11 +262,6 @@ public final class Padboard extends InputMethodService implements InputManager.I
             moved = true;
             runAction(Math.abs(x) > Math.abs(y) ? (x < 0 ? "left" : "right") : (y < 0 ? "up" : "down"));
         }
-        for (int i = 0; i < event.getHistorySize(); i++) {
-            rightStick(event.getHistoricalAxisValue(MotionEvent.AXIS_Z, i),
-                    event.getHistoricalAxisValue(MotionEvent.AXIS_RZ, i), event.getHistoricalEventTime(i));
-        }
-        rightStick(event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), event.getEventTime());
         return true;
     }
 
@@ -256,9 +272,11 @@ public final class Padboard extends InputMethodService implements InputManager.I
             case KeyEvent.KEYCODE_DPAD_UP: return "up";
             case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
             case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_BUTTON_THUMBL:
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
             case KeyEvent.KEYCODE_BUTTON_A: return "select";
-            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "cycle";
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "cycle";
+            case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_BUTTON_R2: return "trigger";
             case KeyEvent.KEYCODE_BUTTON_B: return "hide";
             case KeyEvent.KEYCODE_BUTTON_X: return "backspace";
             case KeyEvent.KEYCODE_BUTTON_Y: return "space";
@@ -280,6 +298,10 @@ public final class Padboard extends InputMethodService implements InputManager.I
         }
         controllerId = event.getDeviceId();
         consumed.put(code, true);
+        if (action.equals("trigger")) {
+            if (event.getRepeatCount() == 0) trigger(code == KeyEvent.KEYCODE_BUTTON_L2, true, 1);
+            return true;
+        }
         String center = Layout.KEYS[board.selection].values[0];
         if (action.equals("select") && event.getRepeatCount() == 0 && Board.modifier(center) != 0) {
             modifierButton = code;
@@ -296,6 +318,9 @@ public final class Padboard extends InputMethodService implements InputManager.I
     @Override public boolean onKeyUp(int code, KeyEvent event) {
         if (!consumed.get(code)) return super.onKeyUp(code, event);
         consumed.delete(code);
+        if (code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2) {
+            trigger(code == KeyEvent.KEYCODE_BUTTON_L2, true, 0);
+        }
         if (code == modifierButton) {
             modifierButton = -1;
             if (!event.isCanceled() && isInputViewShown()) {

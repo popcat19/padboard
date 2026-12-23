@@ -12,7 +12,7 @@ typedef struct {
 enum { SHIFT = 1, CTRL = 2, ALT = 4, META = 8 };
 typedef struct {
   int selection, saved, hover, pressed, origin;
-  bool caps, nav, closed, dirty;
+  bool caps, nav, closed, dirty, shift_held;
   unsigned mods, locks, output_mods;
   const char *preview, *drag;
 } Board;
@@ -23,6 +23,7 @@ typedef struct {
 } Comb;
 
 extern Board board;
+unsigned modifiers(void);
 int comb(Comb *state, double x, double y, double horizontal, double vertical);
 const char *caret_action(const Comb *state, int steps);
 bool is_space(int index);

@@ -168,7 +168,7 @@ bool type_key(const char *text) {
                                   WL_KEYBOARD_KEY_STATE_RELEASED);
       if (effective != held)
         mask(held);
-      sync_keys(board.mods);
+      sync_keys(modifiers());
       return true;
     }
   }
@@ -222,7 +222,7 @@ static void release(bool commit) {
                                 millis() - pressed_at >= 600);
     if (*text)
       type_key(text);
-    sync_keys(board.mods);
+    sync_keys(modifiers());
   }
   board.pressed = -1;
   board.drag = NULL;
@@ -421,7 +421,7 @@ static bool paint(void) {
 int update_overlay(bool readable) {
   if (readable && wl_display_dispatch(display) < 0)
     return -1;
-  sync_keys(board.closed ? 0 : board.mods);
+  sync_keys(board.closed ? 0 : modifiers());
   if (board.dirty && width && !board.closed && !paint())
     return -1;
   return flush_display();

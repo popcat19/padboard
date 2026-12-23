@@ -49,10 +49,30 @@ final class Board {
         }
     }
     int mods, locks, outputMods;
+    private final Trigger left = new Trigger(), right = new Trigger();
+
+    // A controller may report the same trigger as both a key and an axis.
+    private static final class Trigger {
+        boolean button, axis;
+        boolean held() { return button || axis; }
+    }
+
+    String trigger(boolean l2, boolean digital, float value) {
+        Trigger t = l2 ? left : right;
+        boolean wasHeld = t.held();
+        if (digital) t.button = value != 0;
+        else t.axis = value > (t.axis ? 0.20f : 0.30f);
+        if (wasHeld == t.held()) return null;
+        if (l2) return "";
+        return t.held() ? "rawEnter" : null;
+    }
+
+    int modifiers() { return mods | (left.held() ? SHIFT : 0); }
     long flickStarted;
 
     void release() {
         mods = locks = outputMods = 0;
+        left.button = left.axis = right.button = right.axis = false;
         caps = nav = false;
         blocked = displaced;
         peak = preview = steps = 0;
@@ -102,12 +122,13 @@ final class Board {
         switch (value) {
             case "caps": return caps;
             case "nav": return nav;
-            default: return (modifier(value) & mods) != 0;
+            default: return (modifier(value) & modifiers()) != 0;
         }
     }
 
     String center(Key key, boolean label) {
         String s = label ? key.labels[0] : key.values[0];
+        int mods = modifiers();
         if ((mods & ~SHIFT) != 0) return s;
         if ((mods & SHIFT) != 0) s = Layout.shifted(s);
         return s.length() == 1 && caps != ((mods & SHIFT) != 0) ? s.toUpperCase(Locale.ROOT) : s;
@@ -196,7 +217,8 @@ final class Board {
             case "caps": caps = !caps; return "";
             case "nav": nav = !nav; return "";
             default:
-                outputMods = mods == SHIFT && action.length() == 1 ? 0 : mods;
+                outputMods = modifiers();
+                if (outputMods == SHIFT && action.length() == 1) outputMods = 0;
                 mods = locks;
                 return action;
         }
