@@ -33,6 +33,9 @@ static struct wl_touch *touch;
 static uint32_t modifier_masks[4];
 static unsigned held;
 static uint32_t pressed_at;
+static Comb pointer_comb;
+static bool combed;
+static wl_fixed_t pointer_x, pointer_y, start_x, start_y;
 
 static uint32_t millis(void) {
   struct timespec now;
@@ -176,22 +179,66 @@ static int at(wl_fixed_t x, wl_fixed_t y) {
   return hit(wl_fixed_to_double(x) - inset, wl_fixed_to_double(y), width,
              height);
 }
-static void release(int key) {
-  if (key >= 0 && key == board.pressed) {
-    if (key != board.selection)
+static void press(int key, wl_fixed_t x, wl_fixed_t y) {
+  pointer_comb = (Comb){0};
+  combed = false;
+  start_x = x;
+  start_y = y;
+  pressed_at = millis();
+  board.pressed = key;
+  board.drag = NULL;
+  board.dirty = true;
+}
+
+static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
+  double dx = wl_fixed_to_double(x) - wl_fixed_to_double(start_x);
+  double dy = wl_fixed_to_double(start_y) - wl_fixed_to_double(y);
+  if (is_space(board.pressed)) {
+    int delta = comb(&pointer_comb, dx, -dy, space_travel(width, height), 36);
+    if (delta) {
+      combed = true;
       board.nav = false;
-    board.selection = key;
-    const char *text = activate("select", millis() - pressed_at >= 600);
+      board.selection = board.pressed;
+      const char *action = caret_action(&pointer_comb, delta);
+      for (int i = 0; i < abs(delta); i++)
+        type_key(dispatch(action));
+    }
+    return;
+  }
+  const char *next = dx * dx + dy * dy >= 12 * 12 ? flick(dx, dy) : NULL;
+  if (next != board.drag) {
+    pressed_at = millis();
+    board.drag = next;
+    board.dirty = true;
+  }
+}
+
+static void release(bool commit) {
+  if (commit && !combed && board.pressed >= 0) {
+    if (board.pressed != board.selection)
+      board.nav = false;
+    board.selection = board.pressed;
+    const char *text = activate(board.drag ? board.drag : "select",
+                                millis() - pressed_at >= 600);
     if (*text)
       type_key(text);
     sync_keys(board.mods);
   }
   board.pressed = -1;
+  board.drag = NULL;
   board.dirty = true;
 }
 static void motion(void *data, struct wl_pointer *p, uint32_t time,
                    wl_fixed_t x, wl_fixed_t y) {
+  pointer_x = x;
+  pointer_y = y;
   int key = at(x, y);
+  if (finger >= 0 || board.pressed >= 0) {
+    board.hover = key;
+    if (finger < 0)
+      preview_drag(x, y);
+    return;
+  }
   if (key != board.hover || (key >= 0 && key != board.selection)) {
     if (key >= 0) {
       if (key != board.selection)
@@ -222,18 +269,16 @@ static void leave(void *data, struct wl_pointer *p, uint32_t serial,
                   struct wl_surface *s) {
   board.hover = -1;
   if (finger < 0)
-    release(-1);
+    release(false);
 }
 static void button(void *data, struct wl_pointer *p, uint32_t serial,
                    uint32_t time, uint32_t btn, uint32_t state) {
   if (btn != BTN_LEFT || finger >= 0)
     return;
-  if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
-    pressed_at = millis();
-    board.pressed = board.hover;
-    board.dirty = true;
-  } else
-    release(board.hover);
+  if (state == WL_POINTER_BUTTON_STATE_PRESSED)
+    press(board.hover, pointer_x, pointer_y);
+  else
+    release(true);
 }
 static void axis(void *data, struct wl_pointer *p, uint32_t time, uint32_t axis,
                  wl_fixed_t value) {}
@@ -243,32 +288,29 @@ static const struct wl_pointer_listener pointer_events = {.enter = enter,
                                                           .button = button,
                                                           .axis = axis};
 
-static int touched;
 static void down(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
                  struct wl_surface *s, int32_t id, wl_fixed_t x, wl_fixed_t y) {
   if (finger >= 0)
     return;
-  pressed_at = millis();
   finger = id;
-  board.pressed = touched = at(x, y);
-  board.dirty = true;
+  press(at(x, y), x, y);
 }
 static void drag(void *data, struct wl_touch *t, uint32_t time, int32_t id,
                  wl_fixed_t x, wl_fixed_t y) {
-  if (finger == id)
-    touched = at(x, y);
+  if (finger == id && board.pressed >= 0)
+    preview_drag(x, y);
 }
 static void up(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
                int32_t id) {
   if (finger != id)
     return;
   finger = -1;
-  release(touched);
+  release(true);
 }
 static void frame(void *data, struct wl_touch *t) {}
 static void cancel(void *data, struct wl_touch *t) {
   finger = -1;
-  release(-1);
+  release(false);
 }
 static const struct wl_touch_listener touch_events = {
     .down = down, .up = up, .motion = drag, .frame = frame, .cancel = cancel};

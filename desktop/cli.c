@@ -206,9 +206,8 @@ int main(int argc, char **argv) {
   if (argc != 2 || !valid(argv[1])) {
     fputs("usage: padboard "
           "toggle|show|hide|release|lock-{shift,ctrl,alt}|status|up|down|left|"
-          "right|cycle|select|flick-{nw,"
-          "ne,sw,"
-          "se,n,s,w,e}|shift|symbols|ctrl|alt|meta|fn|nav|caps|backspace|space|"
+          "right|cycle|select|flick-{nw,ne,sw,se,n,s,w,e}|shift|ctrl|alt|"
+          "meta|nav|caps|backspace|space|"
           "enter|tab|escape|delete|home|end|pageUp|pageDown|cursor{Left,Right,"
           "Up,Down}\n",
           stderr);

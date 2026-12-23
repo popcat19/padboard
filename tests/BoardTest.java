@@ -10,33 +10,42 @@ public final class BoardTest {
 
     private static void corners() {
         Board board = new Board();
-        for (String centers : new String[]{"qwertyuiop", "1234567890"}) {
+        String[] raised = {"1 2 3 4 5 6 7 8 9 0", "F1 F2 F3 F4 F5 F6 - = [ ]", "F7 F8 F9 F10 F11 F12 # \\ pageUp pageDown"};
+        String[] lowered = {"! @ # $ % ^ & * ( )", "F1 F2 F3 F4 F5 F6 _ + { }", "F7 F8 F9 F10 F11 F12 ~ | home end"};
+        for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 10; col++) {
-                board.selection = col;
-                String function = "F" + (col + 1);
-                expect(board.apply("flick-nw"), function);
-                expect(board.apply("flick-ne"), Integer.toString((col + 1) % 10));
-                if (col == 1 || col == 2) expect(board.apply("flick-se"), col == 1 ? "~" : "!");
-                if (!board.symbols) {
-                    board.apply("fn");
-                    expect(board.apply("select"), function);
+                board.selection = row * 10 + col;
+                for (int dy : new int[]{-1, 1}) {
+                    String output = (dy < 0 ? raised : lowered)[row].split(" ")[col];
+                    expect(board.apply(Board.FLICKS[Board.flick(-dy * 15, dy * 15, 12)]), output);
+                    expect(board.stick(-dy, dy), "");
+                    expect(board.apply(board.stick(0, 0)), output);
                 }
-                expect(board.apply("select"), centers.substring(col, col + 1));
             }
-            board.apply("symbols");
         }
-        board.selection = 0;
-        board.apply("up");
+        board.selection = Layout.SPACE_INDEX - 1;
         board.apply("flick-nw");
-        if (board.mods != 0) throw new AssertionError("Ctrl northwest");
-        board.apply("right");
-        board.apply("select");
+        board.apply("space");
+        if (board.outputMods != Board.ALT || board.mods != 0) throw new AssertionError("Alt latch");
+        board.apply("flick-sw");
+        if (!board.caps) throw new AssertionError("Caps");
+        board.apply("flick-sw");
+        board.apply("flick-ne");
         board.apply("space");
         if (board.outputMods != Board.SHIFT || board.mods != 0) throw new AssertionError("Shift latch");
-        board.apply("select", true);
+        board.apply("flick-ne", true);
         board.apply("space");
         if (board.mods != Board.SHIFT || board.locks != Board.SHIFT) throw new AssertionError("Shift lock");
-        board.apply("select");
+        board.selection = 19;
+        expect(board.apply("flick-nw"), "'");
+        if (board.outputMods != 0) throw new AssertionError("Shift changed quote");
+        board.selection = Layout.SPACE_INDEX - 2;
+        expect(board.apply("flick-ne"), "`");
+        if (board.outputMods != 0) throw new AssertionError("Shift changed backtick");
+        expect(board.apply("flick-nw"), "tab");
+        if (board.outputMods != Board.SHIFT) throw new AssertionError("Shift+Tab");
+        board.apply("right");
+        board.apply("flick-ne");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("Shift unlock");
     }
 
@@ -46,6 +55,21 @@ public final class BoardTest {
                 || Layout.COLORS[20][Layout.LABEL] != 0xfff8a4a3
                 || Layout.COLORS[250][Layout.ACTIVE] != 0xffbcdbfc) throw new AssertionError("PMD seed");
         Board board = new Board();
+        if (Layout.KEYS.length != 36) throw new AssertionError("thumb row");
+        board.selection = Layout.SPACE_INDEX;
+        board.apply("left");
+        expect(Layout.KEYS[board.selection].values[0], "ctrl");
+        board.apply("left");
+        expect(board.apply("select"), "escape");
+        expect(board.apply("flick-nw"), "tab");
+        expect(board.apply("flick-ne"), "`");
+        expect(board.apply("flick-sw"), "~");
+        expect(board.apply("flick-se"), "hide");
+        board.apply("left");
+        expect(board.apply("select"), "backspace");
+        expect(board.apply("flick-ne"), "delete");
+        board.apply("left");
+        expect(board.apply("select"), "enter");
         board.selection = 0;
         for (String column : new String[]{"qaz", "wsx", "edc", "rfv", "tgb", "yhn", "ujm", "ik,", "ol."}) {
             for (int row = 0; row < 3; row++) {
@@ -58,20 +82,23 @@ public final class BoardTest {
         }
         expect(board.apply("select"), "p");
         board.apply("down");
-        expect(board.apply("select"), "'");
+        expect(board.apply("select"), ":");
         board.apply("shift");
-        expect(board.apply("select"), "\"");
-        expect(board.apply("flick-ne"), "\"");
+        expect(board.apply("select"), ";");
+        if (board.outputMods != 0) throw new AssertionError("Shift consumed twice");
+        expect(board.apply("flick-nw"), "'");
+        expect(board.apply("flick-se"), "\"");
         board.apply("down");
         expect(board.apply("select"), "/");
         board.apply("shift");
         expect(board.apply("select"), "?");
-        expect(board.apply("flick-ne"), "?");
-        board.apply("down");
-        expect(board.apply("select"), "enter");
-        board.apply("left");
-        expect(board.apply("select"), "backspace");
-        expect(board.apply("flick-ne"), "delete");
+        expect(board.apply("flick-nw"), "?");
+        for (String output : new String[]{">", "<"}) {
+            board.apply("left");
+            expect(board.apply("flick-nw"), output);
+            board.apply("shift");
+            expect(board.apply("select"), output);
+        }
         board.selection = Layout.START;
         board.apply("right");
         board.apply("cycle");
@@ -96,30 +123,42 @@ public final class BoardTest {
         expect(board.stick(0, 0), "");
         board.apply("cycle");
         Board.Comb drag = new Board.Comb();
-        if (drag.sample(0.2f) != 1 || drag.sample(0.19f) != 0 || drag.sample(0.2f) != 0
-                || drag.sample(0.15f) != 0 || drag.sample(0.4f) != 2 || drag.sample(-2f) != -5) {
+        if (drag.sample(20, 0, 100, 36) != 1 || drag.sample(19, 0, 100, 36) != 0
+                || drag.sample(20, 0, 100, 36) != 0 || drag.sample(15, 0, 100, 36) != 0
+                || drag.sample(40, 80, 100, 36) != 2 || drag.sample(-200, 0, 100, 36) != -5) {
             throw new AssertionError("touch hysteresis");
         }
+        drag.reset();
+        expect(drag.arrow(drag.sample(4, -12, 100, 36)), "cursorUp");
+        if (drag.sample(80, -36, 100, 36) != -2 || drag.sample(80, -24, 100, 36) != 0
+                || drag.sample(80, -36, 100, 36) != -1 || drag.sample(0, 36, 100, 36) != 3)
+            throw new AssertionError("vertical touch");
+        board.apply("cycle");
+        expect(board.stick(0.1f, -1), "cursorUp");
+        if (board.steps != -3) throw new AssertionError("vertical rim");
+        expect(board.stick(1, -0.99f), "");
+        expect(board.stick(1, -1), "");
+        expect(board.stick(0, 1), "cursorDown");
+        if (board.steps != 3) throw new AssertionError("vertical reversal");
+        expect(board.stick(0, 0), "");
+        board.apply("cycle");
         expect(board.apply("select"), "g");
-        expect(board.apply(Board.FLICKS[Board.flick(18, -22, 12)]), "-");
-        expect(board.apply(Board.FLICKS[Board.flick(-18, 22, 12)]), "_");
         expect(board.apply(Board.FLICKS[Board.flick(4, 3, 12)]), "g");
         expect(board.stick(1, 0), "");
-        expect(board.stick(0.85f, -0.82f), "");
+        expect(board.stick(0.75f, -0.75f), "");
         expect(board.stick(0.33f, 0), "");
-        expect(board.apply(board.stick(0, 0)), "-");
+        expect(board.apply(board.stick(0, 0)), "F5");
         expect(board.stick(0, 0), "");
-        board.selection = 0;
-        board.apply("up");
-        board.apply("flick-ne");
+        board.selection = Layout.SPACE_INDEX - 1;
+        board.apply("flick-se");
         board.selection = 0;
         expect(board.apply("select"), "q");
         if (board.mods != Board.META || board.outputMods != Board.META) throw new AssertionError("Meta");
         expect(board.apply("space"), "space");
         expect(board.apply("backspace"), "backspace");
         if (board.mods != Board.META || board.outputMods != Board.META) throw new AssertionError("held");
-        board.apply("up");
-        board.apply("flick-ne");
+        board.selection = Layout.SPACE_INDEX - 1;
+        board.apply("flick-se");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("toggle");
         board.selection = 0;
         for (String modifier : new String[]{"shift", "ctrl", "alt"}) {
@@ -144,17 +183,10 @@ public final class BoardTest {
         board.apply("hide");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("hide");
         expect(board.apply("flick-ne"), "1");
-        expect(board.apply("flick-se"), "escape");
+        expect(board.apply("flick-sw"), "!");
         board.apply("shift");
         expect(board.apply("select"), "Q");
         expect(board.apply("select"), "q");
-        board.apply("fn");
-        expect(board.apply("select"), "F1");
-        board.apply("symbols");
-        expect(board.apply("select"), "1");
-        board.apply("symbols");
-        board.apply("left");
-        expect(board.apply("select"), "p");
         board.selection = Layout.SPACE_INDEX;
         board.apply("right");
         expect(board.apply("flick-e"), "cursorRight");

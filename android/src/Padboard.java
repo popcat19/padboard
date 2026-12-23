@@ -214,8 +214,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
         runAction(action);
     }
 
-    void moveCaret(int steps) {
-        String arrow = steps < 0 ? "cursorLeft" : "cursorRight";
+    void moveCaret(String arrow, int steps) {
         for (int i = 0; i < Math.abs(steps); i++) runAction(arrow);
     }
 
@@ -223,7 +222,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
         int previous = board.preview;
         String action = board.stick(x, y);
         if (board.preview != 0 && board.preview != previous) board.flickStarted = time;
-        if (board.steps != 0) moveCaret(board.steps);
+        if (board.steps != 0) moveCaret(action, board.steps);
         else runAction(action, previous != 0 && time - board.flickStarted >= 600);
     }
 

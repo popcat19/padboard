@@ -1,4 +1,4 @@
-# Purpose: Exercise the real test datagram socket via Ctrl's numeric corner.
+# Purpose: Exercise stick lifecycle and modifier flicks through the real socket.
 import os
 import socket
 import subprocess
@@ -31,27 +31,26 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
         run("status")
         if run("select") != "g":
             raise AssertionError(f"{packet} left Shift held")
-    for action in ["left"] * 4 + ["down", "down"]:
-        run(action)
-    client.send(b"24000 -24000")
+    run("cycle")
+    run("left")
+    run("left")
+    hide = b"24000 -24000"
+    client.send(hide)
     run("status")
     time.sleep(5.1)
     client.send(b"0 0")
-    for packet in [
-        b"32000 0",
-        b"24000 -24000",
-        b"reset",
-        b"0 0",
-        b"28000 -28000",
-        b"0 0",
-    ]:
+    if run("status") != "shown":
+        raise AssertionError("Expired flick closed the keyboard")
+    for packet in [hide, b"reset", b"0 0"]:
         client.send(packet)
-    for _ in range(8):
         run("status")
-    run("up")
-    run("up")
-    for _ in range(4):
-        run("right")
-    if run("select") != "-":
-        raise AssertionError("Datagram flick failed to enable numeric mode")
-    run("symbols")
+    client.send(hide)
+    client.send(b"0 0")
+    for _ in range(50):
+        status = subprocess.run(["./padboard", "status"], capture_output=True)
+        if status.returncode == 1:
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError("Esc southeast did not hide the keyboard")
+    run("show")

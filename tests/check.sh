@@ -31,17 +31,17 @@ hidden
 [[ $(./padboard select) == space ]]
 ./padboard cycle
 [[ $(./padboard select) == g ]]
-[[ $(./padboard flick-ne) == - ]]
-[[ $(./padboard flick-sw) == _ ]]
+[[ $(./padboard flick-ne) == F5 ]]
+[[ $(./padboard flick-sw) == F5 ]]
 if WAYLAND_DISPLAY=another-test ./padboard select 2>/dev/null; then exit 1; fi
 python3 tests/stick-test.py
 ./padboard up
 ./padboard shift
 [[ $(./padboard select) == T ]]
 [[ $(./padboard select) == t ]]
-./padboard symbols
-[[ $(./padboard select) == 5 ]]
+[[ $(./padboard flick-ne) == 5 ]]
 [[ $(./padboard flick-sw) == % ]]
+[[ $(./padboard select) == t ]]
 for action in space enter backspace cursorLeft cursorRight; do
 	[[ $(./padboard "$action") == "$action" ]]
 done

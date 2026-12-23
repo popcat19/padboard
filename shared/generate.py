@@ -6,6 +6,7 @@ from palette import SLOTS, palette
 
 spec = json.loads(Path("shared/layout.json").read_text())
 directions = ["nw", "ne", "sw", "se", "w", "e", "n", "s"]
+columns = len(spec["rows"][0])
 keys = []
 for row, tokens in enumerate(spec["rows"]):
     x = 0
@@ -21,10 +22,14 @@ for row, tokens in enumerate(spec["rows"]):
         labels = [spec["labels"].get(v, v) for v in values]
         keys.append((x, row, width, values, labels))
         x += width
-    if x != 10:
+    if x != columns:
         raise ValueError(f"Invalid row width: {row}")
 
 chars = {c for key in keys for c in key[3] if len(c) == 1}
+shifted = spec["shifted"]
+if not shifted.keys() <= {k[3][0] for k in keys}:
+    raise ValueError("Shift mapping requires a center key")
+chars.update(shifted.values())
 missing = set(string.printable[:-6]) - chars - set(string.ascii_uppercase)
 if missing or len(spec["rows"]) != 4:
     raise ValueError(f"Incomplete layout: {missing}")
@@ -32,7 +37,7 @@ if missing or len(spec["rows"]) != 4:
 
 def neighbors(index):
     x, y, width = keys[index][:3]
-    # Use the left middle column on even spans, including Space.
+    # Use the left middle column on even spans.
     column = x + (width - 1) // 2
     line = [i for i, k in enumerate(keys) if k[1] == y]
     pos = line.index(index)
@@ -50,14 +55,15 @@ def array(values):
     return "{" + ", ".join(json.dumps(v, ensure_ascii=False) for v in values) + "}"
 
 
-c = ["static const Key keys[] = {"]
+c = [f"#define COLUMNS {columns}", "static const Key keys[] = {"]
 java = [
     "package wine.dawn.padboard;",
     "final class Layout {",
+    f"static final int COLUMNS = {columns};",
     "static final Key[] KEYS = {",
 ]
 for index, (x, row, width, values, labels) in enumerate(keys):
-    args = f"{x * 10}, {row}, {width * 10}, "
+    args = f"{x}, {row}, {width}, "
     moves = array(neighbors(index))
     c.append("{" + args + array(values) + ", " + array(labels) + ", " + moves + "},")
     java.append(
@@ -73,6 +79,14 @@ for index, (x, row, width, values, labels) in enumerate(keys):
     )
 c.append("};")
 java.append("};")
+for method, table in [("shifted", "shifted"), ("compact", "compact_labels")]:
+    c.append("static const char *const " + table + "[][2] = {")
+    java.append("static String " + method + "(String key) { switch(key) {")
+    for base, value in spec[method].items():
+        c.append(array([base, value]) + ",")
+        java.append(f"case {json.dumps(base)}: return {json.dumps(value)};")
+    c.append("};")
+    java.append("default: return key; }}")
 start = next(i for i, k in enumerate(keys) if k[3][0] == "g")
 space = next(i for i, k in enumerate(keys) if k[3][0] == "space")
 c.append(f"#define SPACE_INDEX {space}")

@@ -54,69 +54,102 @@ static void palette_test(void) {
 }
 
 static void corner_test(void) {
-  const char *functions[] = {"F1", "F2", "F3", "F4", "F5",
-                             "F6", "F7", "F8", "F9", "F10"};
-  for (int mode = 0; mode < 2; mode++) {
-    for (int col = 0; col < 10; col++) {
-      board.selection = col;
-      assert(!strcmp(dispatch("flick-nw"), functions[col]));
-      assert(*dispatch("flick-ne") == "1234567890"[col]);
-      if (col == 1 || col == 2)
-        assert(!strcmp(dispatch("flick-se"), col == 1 ? "~" : "!"));
-      if (!mode) {
-        dispatch("fn");
-        assert(!strcmp(dispatch("select"), functions[col]));
-      }
-      assert(*dispatch("select") == (mode ? "1234567890" : "qwertyuiop")[col]);
-    }
-    dispatch("symbols");
+  for (int col = 0; col < 10; col++) {
+    board.selection = col;
+    assert(!*stick("23000 23000"));
+    assert(*stick("0 0") == "1234567890"[col]);
+    assert(!*stick("-23000 -23000"));
+    assert(*stick("0 0") == "!@#$%^&*()"[col]);
+    assert(*dispatch("select") == "qwertyuiop"[col]);
   }
-  board.selection = keys[0].moves[2];
-  dispatch("flick-nw");
-  assert(!board.mods);
+  for (int i = 0; i < 12; i++) {
+    char name[8];
+    snprintf(name, sizeof(name), "F%d", i + 1);
+    board.selection = (1 + i / 6) * COLUMNS + i % 6;
+    assert(!strcmp(dispatch("flick-ne"), name));
+    assert(!strcmp(dispatch("flick-sw"), name));
+  }
+  board.selection = SPACE_INDEX - 2;
+  assert(!strcmp(dispatch("select"), "escape"));
+  assert(!strcmp(dispatch("flick-nw"), "tab"));
+  assert(!strcmp(dispatch("flick-ne"), "`"));
+  assert(!strcmp(dispatch("flick-sw"), "~"));
   dispatch("right");
-  dispatch("select");
-  assert(board.mods == SHIFT && !board.locks);
+  dispatch("flick-nw");
+  assert(board.mods == ALT);
   dispatch("space");
-  assert(board.output_mods == SHIFT && !board.mods);
-  activate("select", true);
+  assert(board.output_mods == ALT && !board.mods);
+  dispatch("flick-ne");
+  assert(board.mods == SHIFT && !board.locks);
+  board.selection = 19;
+  assert(!strcmp(dispatch("select"), ";") && !board.output_mods);
+  assert(!strcmp(dispatch("select"), ":"));
+  assert(!strcmp(dispatch("flick-nw"), "'"));
+  assert(!strcmp(dispatch("flick-se"), "\""));
+  board.selection = SPACE_INDEX - 1;
+  activate("flick-ne", true);
   dispatch("space");
   assert(board.mods == SHIFT && board.locks == SHIFT);
-  dispatch("select");
+  board.selection = 19;
+  assert(!strcmp(dispatch("flick-nw"), "'") && !board.output_mods);
+  board.selection = SPACE_INDEX - 2;
+  assert(!strcmp(dispatch("flick-ne"), "`") && !board.output_mods);
+  assert(!strcmp(dispatch("flick-nw"), "tab") && board.output_mods == SHIFT);
+  dispatch("right");
+  dispatch("flick-ne");
   assert(!board.mods && !board.locks);
-  board.selection = 9;
-  for (int i = 0; i < 2; i++) {
-    dispatch("down");
-    assert(*dispatch("select") == "'/"[i]);
+  dispatch("flick-sw");
+  assert(board.caps);
+  dispatch("flick-sw");
+  assert(!board.caps);
+  const char *symbols[] = {"<", ">", "?"};
+  for (int i = 0; i < 3; i++) {
+    board.selection = 27 + i;
+    assert(!strcmp(dispatch("flick-nw"), symbols[i]));
     dispatch("shift");
-    assert(*dispatch("select") == "\"?"[i]);
-    assert(*dispatch("flick-ne") == "\"?"[i]);
+    assert(!strcmp(dispatch("select"), symbols[i]));
   }
-  dispatch("down");
-  assert(!strcmp(dispatch("select"), "enter"));
-  dispatch("left");
+  board.selection = SPACE_INDEX + 3;
   assert(!strcmp(dispatch("select"), "backspace"));
   assert(!strcmp(dispatch("flick-ne"), "delete"));
+  dispatch("left");
+  assert(!strcmp(dispatch("select"), "enter"));
   board.selection = START;
 }
 
 static void grid_test(void) {
-  const char *rows[] = {"qwertyuiop", "asdfghjkl'", "zxcvbnm,./"};
-  for (int col = 0; col < 10; col++) {
+  assert(COLUMNS == 10 && sizeof(keys) / sizeof(*keys) == 36);
+  int thumbs[] = {30, 31, 32, 32, 32, 32, 33, 33, 34, 35};
+  for (int col = 0; col < COLUMNS; col++) {
     int x = 6 + 80 * col + 40;
+    int thumb = thumbs[col];
+    assert(hit(x, 219, 816, 288) == thumb);
     for (int row = 0; row < 3; row++) {
-      int index = hit(x, 36 + 61 * row, 812, 288);
-      assert(index >= 0);
+      int index = hit(x, 36 + 61 * row, 816, 288);
+      assert(index == row * COLUMNS + col);
       const Key *key = &keys[index];
-      assert(key->x == col * 10 && key->width == 10);
-      assert(key->values[0][0] == rows[row][col]);
-      assert(key->moves[3] == hit(x, 36 + 61 * (row + 1), 812, 288));
-      if (row > 0)
-        assert(key->moves[2] == hit(x, 36 + 61 * (row - 1), 812, 288));
+      assert(key->x == col && key->width == 1);
+      assert(key->moves[3] == (row == 2 ? thumb : index + COLUMNS));
+      assert(key->moves[2] == (row == 0 ? thumb : index - COLUMNS));
     }
   }
-  assert(keys[SPACE_INDEX].x == 30 && keys[SPACE_INDEX].width == 40);
-  assert(!strcmp(keys[keys[SPACE_INDEX].moves[2]].values[0], "b"));
+  assert(keys[SPACE_INDEX].x == 2 && keys[SPACE_INDEX].width == 4);
+  assert(!strcmp(keys[keys[SPACE_INDEX].moves[2]].values[0], "v"));
+  board.selection = SPACE_INDEX;
+  dispatch("left");
+  assert(!strcmp(keys[board.selection].values[0], "ctrl"));
+  dispatch("right");
+  dispatch("right");
+  const char *outputs[] = {"home",     "pageUp",     "end",
+                           "pageDown", "cursorLeft", "cursorRight",
+                           "cursorUp", "cursorDown"};
+  int dx[] = {-1, 1, -1, 1, -1, 1, 0, 0};
+  int dy[] = {1, 1, -1, -1, 0, 0, 1, -1};
+  for (int i = 0; i < 8; i++)
+    assert(!strcmp(dispatch(flick(dx[i], dy[i])), outputs[i]));
+  dispatch("left");
+  assert(board.selection == SPACE_INDEX);
+  board.selection = START;
 }
 
 int main(void) {
@@ -135,6 +168,16 @@ int main(void) {
   assert(!strcmp(stick("32767 0"), "cursorRight") && caret_steps() == 2);
   assert(!strcmp(stick("-32767 0"), "cursorLeft") && caret_steps() == 5);
   assert(!*stick("0 0") && !caret_steps());
+  assert(!*stick("0 10921"));
+  assert(!strcmp(stick("0 10922"), "cursorUp") && caret_steps() == 1);
+  assert(!*stick("0 10800") && !*stick("0 10922"));
+  assert(!strcmp(stick("2000 32767"), "cursorUp") && caret_steps() == 2);
+  assert(!*stick("32767 18000") && !*stick("32767 18000"));
+  assert(!strcmp(stick("32767 32767"), "cursorUp") && caret_steps() == 2);
+  assert(!strcmp(stick("0 -32767"), "cursorDown") && caret_steps() == 3);
+  assert(!*stick("0 0"));
+  assert(!strcmp(stick("32767 18000"), "cursorRight") && caret_steps() == 5);
+  assert(!*stick("32767 -32767") && !*stick("0 0"));
   assert(!*stick("cycle"));
   assert(!strcmp(dispatch("select"), "h"));
   dispatch("left");
@@ -149,14 +192,14 @@ int main(void) {
   assert(!strcmp(dispatch("shift"), ""));
   assert(!strcmp(dispatch("select"), "G"));
   assert(!strcmp(dispatch("select"), "g"));
-  assert(!strcmp(dispatch("flick-ne"), "-"));
-  assert(!strcmp(dispatch("flick-sw"), "_"));
+  assert(!strcmp(dispatch("flick-ne"), "F5"));
+  assert(!strcmp(dispatch("flick-sw"), "F5"));
   assert(!strcmp(stick("10000 0"), ""));
   assert(!strcmp(stick("0 0"), ""));
   assert(!strcmp(stick("32767 0"), ""));
-  assert(!strcmp(stick("27000 26000"), ""));
+  assert(!strcmp(stick("24000 24000"), ""));
   assert(!strcmp(stick("12000 0"), ""));
-  assert(!strcmp(stick("0 0"), "-"));
+  assert(!strcmp(stick("0 0"), "F5"));
   assert(!strcmp(stick("0 0"), ""));
   stick("-28000 -29000");
   stick("reset");
@@ -168,15 +211,15 @@ int main(void) {
     buf[31] = 0;
     assert(stick(buf));
   }
-  int ctrl = keys[0].moves[2];
+  int ctrl = keys[1].moves[2];
   assert(!strcmp(keys[ctrl].values[0], "ctrl"));
   board.selection = ctrl;
-  stick("25000 25000");
+  stick("25000 -25000");
   stick("reset");
-  stick("25000 25000");
+  stick("25000 -25000");
   stick("0 0");
   assert(!board.mods && !board.locks);
-  dispatch("flick-ne");
+  dispatch("flick-se");
   assert(board.mods == META);
   board.selection = START;
   assert(!strcmp(dispatch("select"), "g"));
@@ -186,7 +229,7 @@ int main(void) {
          board.mods == META);
   assert(!strcmp(stick("backspace"), "backspace") && board.mods == META);
   board.selection = ctrl;
-  stick("25000 25000");
+  stick("25000 -25000");
   stick("0 0");
   assert(!board.mods && !board.locks);
   board.selection = START;
@@ -224,15 +267,15 @@ int main(void) {
   for (int width = 320; width <= 816; width += 8) {
     for (size_t i = 0; i < sizeof(keys) / sizeof(*keys); i++) {
       Key k = keys[i];
-      double x = 6 + (width - 12) * (k.x + k.width / 2.) / 100.;
+      double x = 6 + (width - 12) * (k.x + k.width / 2.) / COLUMNS;
       double y = 6 + (288 - 44) * (k.y + 0.5) / 4.;
       assert(hit(x, y, width, 288) == (int)i);
       for (int j = 0; j < 4; j++)
         assert((size_t)k.moves[j] < sizeof(keys) / sizeof(*keys));
     }
   }
-  const char *actions[] = {"left",   "right", "up",     "down",
-                           "select", "shift", "symbols"};
+  const char *actions[] = {"left",   "right", "up",      "down",
+                           "select", "shift", "flick-ne"};
   srand(23);
   for (int i = 0; i < 10000; i++) {
     assert(dispatch(actions[rand() % 7]));
@@ -247,6 +290,12 @@ int main(void) {
   assert(data[3] == 0 && data[(12 * 816 + 32) * 4 + 3] == 255);
   cairo_surface_mark_dirty(surface);
   assert(cairo_surface_write_to_png(surface, "build/preview.png") ==
+         CAIRO_STATUS_SUCCESS);
+  cairo_surface_destroy(surface);
+  surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 360, 288);
+  draw(cairo_image_surface_get_data(surface), 360, 288);
+  cairo_surface_mark_dirty(surface);
+  assert(cairo_surface_write_to_png(surface, "build/compact.png") ==
          CAIRO_STATUS_SUCCESS);
   cairo_surface_destroy(surface);
   puts("Desktop render, hit regions and navigation passed");

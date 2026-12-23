@@ -15,18 +15,36 @@ final class Board {
 
     static final class Comb {
         private int teeth;
+        private boolean locked, vertical;
 
-        void reset() { teeth = 0; }
+        void reset() {
+            locked = vertical = false;
+            teeth = 0;
+        }
 
-        int sample(float x) {
-            if (!Float.isFinite(x)) return 0;
-            if (x * teeth < 0) teeth = 0;
+        String arrow(int delta) {
+            if (delta == 0) return "";
+            if (vertical) return delta < 0 ? "cursorUp" : "cursorDown";
+            return delta < 0 ? "cursorLeft" : "cursorRight";
+        }
+
+        int sample(float x, float y, float width, float height) {
+            if (!Float.isFinite(x) || !Float.isFinite(y)) return 0;
+            if (Math.hypot(x / width, y / height) < 3000.0 / 32767) {
+                reset();
+                return 0;
+            }
+            if (!locked) vertical = Math.abs(y) > Math.abs(x);
+            float value = vertical ? y / height : x / width;
+            int count = vertical ? 3 : 5;
+            if (value * teeth < 0) teeth = 0;
             int before = Math.abs(teeth), after = before;
-            float travel = Math.abs(x);
-            while (after > 0 && travel < after / 5f - 0.03f) after--;
-            while (after < 5 && travel >= (after + 1) / 5f) after++;
-            int sign = x < 0 ? -1 : 1;
-            teeth = after * sign;
+            float travel = Math.abs(value);
+            while (after > 0 && travel < (float)after / count - 0.03f) after--;
+            while (after < count && travel + 0.5 / 32767 >= (double)(after + 1) / count) after++;
+            if (after > 0) locked = true;
+            int sign = value < 0 ? -1 : 1;
+            teeth = sign * after;
             return sign * Math.max(0, after - before);
         }
     }
@@ -35,7 +53,7 @@ final class Board {
 
     void release() {
         mods = locks = outputMods = 0;
-        caps = fn = false;
+        caps = nav = false;
         blocked = displaced;
         peak = preview = steps = 0;
         stickComb.reset();
@@ -50,7 +68,7 @@ final class Board {
             mods |= bit;
         }
     }
-    boolean caps, symbols, fn, nav;
+    boolean caps, nav;
     int preview, origin;
     private float peak;
 
@@ -83,23 +101,15 @@ final class Board {
     boolean active(String value) {
         switch (value) {
             case "caps": return caps;
-            case "symbols": return symbols;
-            case "fn": return fn;
             case "nav": return nav;
             default: return (modifier(value) & mods) != 0;
         }
     }
 
     String center(Key key, boolean label) {
-        if (key.y == 0 && fn) return key.values[1];
-        if (symbols && key.values[0].length() == 1) {
-            for (int i = 2; i <= 4; i++) {
-                if (key.values[i].length() == 1) return key.values[i];
-            }
-        }
         String s = label ? key.labels[0] : key.values[0];
         if ((mods & ~SHIFT) != 0) return s;
-        if ((mods & SHIFT) != 0 && (s.equals("'") || s.equals("/"))) return key.values[2];
+        if ((mods & SHIFT) != 0) s = Layout.shifted(s);
         return s.length() == 1 && caps != ((mods & SHIFT) != 0) ? s.toUpperCase(Locale.ROOT) : s;
     }
 
@@ -120,10 +130,10 @@ final class Board {
             return "";
         }
         if (peak == 0 && selection == Layout.SPACE_INDEX) {
-            steps = stickComb.sample(x);
-            return steps == 0 ? "" : steps < 0 ? "cursorLeft" : "cursorRight";
+            steps = stickComb.sample(x, y, 1, 1);
+            return stickComb.arrow(steps);
         }
-        if (stickComb.teeth != 0) {
+        if (stickComb.locked) {
             stickComb.reset();
             blocked = displaced;
             return "";
@@ -184,13 +194,10 @@ final class Board {
             case "": return "";
             case "hide": release(); return "hide";
             case "caps": caps = !caps; return "";
-            case "symbols": symbols = !symbols; fn = false; return "";
-            case "fn": fn = !fn; symbols = false; return "";
             case "nav": nav = !nav; return "";
             default:
-                outputMods = mods;
+                outputMods = mods == SHIFT && action.length() == 1 ? 0 : mods;
                 mods = locks;
-                fn = false;
                 return action;
         }
     }

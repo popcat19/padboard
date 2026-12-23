@@ -1,30 +1,50 @@
 // Purpose: Resolve corner flicks on release or comb the caret on Space.
 #include "board.h"
 #include "layout.h"
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-static int teeth, steps;
+static Comb stick_comb;
+static int steps;
 static bool blocked, displaced;
 static long peak;
 
 int caret_steps(void) { return steps; }
 
-static int comb(long x) {
-  if (x * teeth < 0)
-    teeth = 0;
-  int sign = x < 0 ? -1 : 1;
-  int before = abs(teeth), after = before;
-  long travel = labs(x) * 100;
-  // Each threshold rearms only after another 3% of inward travel.
-  while (after > 0 && travel < (after * 20 - 3) * 32767L)
+// Coordinates follow screen axes. Lock only after crossing the first tooth.
+int comb(Comb *state, double x, double y, double horizontal, double vertical) {
+  if (hypot(x / horizontal, y / vertical) < 3000. / 32767) {
+    *state = (Comb){0};
+    return 0;
+  }
+  bool up_down =
+      state->axis == VERTICAL || (state->axis == FREE && fabs(y) > fabs(x));
+  double value = up_down ? y / vertical : x / horizontal;
+  int count = up_down ? 3 : 5;
+  if (value * state->teeth < 0)
+    state->teeth = 0;
+  int before = abs(state->teeth), after = before;
+  double travel = fabs(value);
+  while (after > 0 && travel < (double)after / count - .03)
     after--;
-  while (after < 5 && travel >= (after + 1) * 20 * 32767L - 50)
+  while (after < count && travel + .5 / 32767 >= (double)(after + 1) / count)
     after++;
-  teeth = sign * after;
-  return after > before ? after - before : 0;
+  if (after)
+    state->axis = up_down ? VERTICAL : HORIZONTAL;
+  int sign = value < 0 ? -1 : 1;
+  state->teeth = sign * after;
+  return after > before ? sign * (after - before) : 0;
+}
+
+const char *caret_action(const Comb *state, int delta) {
+  if (!delta)
+    return "";
+  if (state->axis == VERTICAL)
+    return delta < 0 ? "cursorUp" : "cursorDown";
+  return delta < 0 ? "cursorLeft" : "cursorRight";
 }
 
 static const char *direction;
@@ -50,8 +70,18 @@ static void reset(void) {
 
 void cancel_stick(void) {
   blocked = displaced;
-  teeth = 0;
+  stick_comb = (Comb){0};
   reset();
+}
+
+const char *flick(double x, double y) {
+  if (fabs(x) * 100 < fabs(y) * 41)
+    return y > 0 ? "flick-n" : "flick-s";
+  if (fabs(y) * 100 < fabs(x) * 41)
+    return x > 0 ? "flick-e" : "flick-w";
+  if (x < 0)
+    return y > 0 ? "flick-nw" : "flick-sw";
+  return y > 0 ? "flick-ne" : "flick-se";
 }
 
 const char *stick(const char *packet) {
@@ -79,14 +109,14 @@ const char *stick(const char *packet) {
       blocked = false;
     return "";
   }
-  if (!peak && (teeth || board.selection == SPACE_INDEX)) {
+  if (!peak && (stick_comb.axis != FREE || board.selection == SPACE_INDEX)) {
     if (board.selection != SPACE_INDEX) {
-      teeth = 0;
-      blocked = magnitude >= 3000L * 3000;
+      cancel_stick();
       return "";
     }
-    steps = comb(x);
-    return !steps ? "" : x < 0 ? "cursorLeft" : "cursorRight";
+    int delta = comb(&stick_comb, x, -y, 32767, 32767);
+    steps = abs(delta);
+    return caret_action(&stick_comb, delta);
   }
   if (magnitude < 9000L * 9000 && peak) {
     reset();
@@ -98,14 +128,7 @@ const char *stick(const char *packet) {
       board.origin = board.selection;
     // Keep the full vector when the two axes arrive in separate packets.
     peak = magnitude;
-    if (labs(x) * 100 < labs(y) * 41)
-      direction = y > 0 ? "flick-n" : "flick-s";
-    else if (labs(y) * 100 < labs(x) * 41)
-      direction = x > 0 ? "flick-e" : "flick-w";
-    else if (x < 0)
-      direction = y > 0 ? "flick-nw" : "flick-sw";
-    else
-      direction = y > 0 ? "flick-ne" : "flick-se";
+    direction = flick(x, y);
     if (!board.preview || strcmp(board.preview, direction)) {
       started = now();
       board.dirty = true;

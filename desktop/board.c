@@ -15,14 +15,13 @@ Board board = {.selection = START,
                .pressed = -1,
                .dirty = true};
 static const char *commands[] = {
-    "left",        "right", "up",      "down",       "select",
-    "backspace",   "space", "enter",   "shift",      "symbols",
-    "hide",        "show",  "toggle",  "status",     "cursorLeft",
-    "cursorRight", "ctrl",  "alt",     "meta",       "fn",
-    "nav",         "caps",  "tab",     "escape",     "delete",
-    "home",        "end",   "pageUp",  "pageDown",   "cursorUp",
-    "cursorDown",  "cycle", "release", "lock-shift", "lock-ctrl",
-    "lock-alt"};
+    "left",      "right",      "up",        "down",       "select",
+    "backspace", "space",      "enter",     "shift",      "hide",
+    "show",      "toggle",     "status",    "cursorLeft", "cursorRight",
+    "ctrl",      "alt",        "meta",      "nav",        "caps",
+    "tab",       "escape",     "delete",    "home",       "end",
+    "pageUp",    "pageDown",   "cursorUp",  "cursorDown", "cycle",
+    "release",   "lock-shift", "lock-ctrl", "lock-alt"};
 static const char *flicks[] = {"select",   "flick-nw", "flick-ne",
                                "flick-sw", "flick-se", "flick-w",
                                "flick-e",  "flick-n",  "flick-s"};
@@ -59,24 +58,17 @@ static unsigned modifier(const char *name) {
 static bool active(const char *name) {
   return (modifier(name) & board.mods) ||
          (!strcmp(name, "caps") && board.caps) ||
-         (!strcmp(name, "fn") && board.fn) ||
-         (!strcmp(name, "nav") && board.nav) ||
-         (!strcmp(name, "symbols") && board.symbols);
+         (!strcmp(name, "nav") && board.nav);
 }
 
 static const char *center(const Key *k, bool label) {
-  if (k->y == 0 && board.fn)
-    return k->values[1];
-  if (board.symbols && strlen(k->values[0]) == 1) {
-    for (int i = 2; i <= 4; i++)
-      if (strlen(k->values[i]) == 1)
-        return k->values[i];
-  }
   const char *s = label ? k->labels[0] : k->values[0];
   if (board.mods & ~SHIFT)
     return s;
-  if ((board.mods & SHIFT) && (!strcmp(s, "'") || !strcmp(s, "/")))
-    return k->values[2];
+  if (board.mods & SHIFT)
+    for (size_t i = 0; i < COUNT(shifted); i++)
+      if (!strcmp(s, shifted[i][0]))
+        return shifted[i][1];
   static char upper[2];
   if (strlen(s) == 1 && islower((unsigned char)*s) &&
       (board.caps != !!(board.mods & SHIFT))) {
@@ -88,7 +80,8 @@ static const char *center(const Key *k, bool label) {
 
 void release_modifiers(void) {
   board.mods = board.locks = board.output_mods = 0;
-  board.caps = board.fn = false;
+  board.caps = board.nav = false;
+  board.drag = NULL;
   board.pressed = -1;
   board.dirty = true;
 }
@@ -152,21 +145,13 @@ const char *activate(const char *action, bool long_press) {
     board.closed = true;
   } else if (!strcmp(action, "caps"))
     board.caps = !board.caps;
-  else if (!strcmp(action, "symbols")) {
-    board.symbols = !board.symbols;
-    board.fn = false;
-  } else if (!strcmp(action, "fn")) {
-    board.fn = !board.fn;
-    board.symbols = false;
-  } else if (!strcmp(action, "nav"))
+  else if (!strcmp(action, "nav"))
     board.nav = !board.nav;
   else {
     board.output_mods = board.mods;
-    if (!(board.mods & ~SHIFT) && strlen(action) == 1 &&
-        isalpha((unsigned char)*action))
-      board.output_mods &= ~SHIFT;
+    if (board.mods == SHIFT && strlen(action) == 1)
+      board.output_mods = 0;
     board.mods = board.locks;
-    board.fn = false;
     return action;
   }
   return "";
@@ -176,9 +161,15 @@ typedef struct {
   double x, y, w, h;
 } Rect;
 static Rect bounds(const Key *k, int width, int height) {
-  double dx = (width - 12) / 100., dy = (height - 44) / 4.;
+  double dx = (width - 12.) / COLUMNS, dy = (height - 44) / 4.;
   return (Rect){8 + k->x * dx, 8 + k->y * dy, k->width * dx - 4, dy - 4};
 }
+bool is_space(int index) { return index == SPACE_INDEX; }
+
+double space_travel(int width, int height) {
+  return bounds(&keys[SPACE_INDEX], width, height).w / 2;
+}
+
 int hit(double x, double y, int width, int height) {
   for (size_t i = 0; i < COUNT(keys); i++) {
     Rect r = bounds(&keys[i], width, height);
@@ -215,6 +206,13 @@ static void text(cairo_t *c, double x, double y, const char *s, unsigned rgb,
                 y - t.height / 2 - t.y_bearing);
   cairo_show_text(c, s);
 }
+static const char *compact(const char *label) {
+  for (size_t i = 0; i < COUNT(compact_labels); i++)
+    if (!strcmp(label, compact_labels[i][0]))
+      return compact_labels[i][1];
+  return label;
+}
+
 void draw(unsigned char *data, int width, int height) {
   cairo_surface_t *surface = cairo_image_surface_create_for_data(
       data, CAIRO_FORMAT_ARGB32, width, height, width * 4);
@@ -234,12 +232,18 @@ void draw(unsigned char *data, int width, int height) {
       box(c, (Rect){r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 6, fill);
     } else
       box(c, r, 8, fill);
-    int preview = i == board.origin ? corner(board.preview) : -1;
+    int preview = pressed             ? corner(board.drag)
+                  : i == board.origin ? corner(board.preview)
+                                      : -1;
     const char *s = preview > 0 && *k->labels[preview] ? k->labels[preview]
                                                        : center(k, true);
+    if (r.w < 48)
+      s = compact(s);
     int size = r.w < 48 || (!strcmp(k->values[0], "nav")) ? 16 : 24;
     if (strlen(s) > 1 && (unsigned char)*s < 128)
-      size = r.w < 56 ? 12 : 16;
+      size = r.w < 32 ? 8 : r.w < 56 ? 12 : 16;
+    if (r.w < 80 && !strcmp(k->values[0], "nav"))
+      size = 11;
     text(c, r.x + r.w / 2, r.y + r.h / 2, s,
          bright     ? FLOOR_RGB
          : selected ? ACTIVE_RGB
@@ -251,13 +255,19 @@ void draw(unsigned char *data, int width, int height) {
       const char *hint = k->labels[j];
       if (!*hint)
         continue;
-      if (!strcmp(k->values[0], "nav") && r.w < 84 && j <= 4) {
-        const char *shortcuts[] = {"", "H", "⇞", "E", "⇟"};
-        hint = shortcuts[j];
-      }
-      int font = r.w >= 64 ? 12 : 8;
-      double pad =
-          strlen(hint) >= 3 && (unsigned char)*hint < 128 ? font * 1.8 : font;
+      bool nav = !strcmp(k->values[0], "nav");
+      bool ctrl = !strcmp(k->values[0], "ctrl");
+      bool narrow = r.w < 52;
+      if ((nav && r.w < 110) || narrow)
+        hint = compact(hint);
+      int font = r.w >= 60 ? 11 : 8;
+      if (nav && r.w < 110)
+        font = 8;
+      if (ctrl)
+        font = narrow ? 7 : 9;
+      double pad = fmax(font, strlen(hint) * font * 0.30 + 3);
+      if (ctrl && narrow)
+        pad = r.w * .25;
       double x = r.x + r.w / 2 + dx[j] * (r.w / 2 - pad),
              y = r.y + r.h / 2 + dy[j] * (r.h / 2 - font);
       bool on = active(k->values[j]) || preview == j;
@@ -274,7 +284,9 @@ void draw(unsigned char *data, int width, int height) {
                              "Type     /     R3  Cycle     /     R  Flick     "
                              "/     Start  Close";
   if (board.selection == SPACE_INDEX)
-    footer = "R   Move caret     /     R3   Cycle     /     L3   Space";
+    footer = width < 450 ? "R   5 across / 3 vertical   ·   R3 Cycle"
+                         : "R   5 across / 3 vertical     /     R3   Cycle     "
+                           "/     L3   Space";
   if (board.nav)
     footer = width < 400
                  ? "Navigation   /   Select nav to exit"

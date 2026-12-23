@@ -10,7 +10,6 @@ import android.view.MotionEvent;
 import android.view.View;
 
 final class Keyboard extends View {
-    private static final String[] SHORT_NAV = {"", "H", "⇞", "E", "⇟"};
     private static final int[] DX = {0, -1, 1, -1, 1, -1, 1, 0, 0};
     private static final int[] DY = {0, -1, -1, 1, 1, 0, 0, -1, 1};
     private int[] colors;
@@ -22,16 +21,17 @@ final class Keyboard extends View {
     private final Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
     private int pressed = -1, pointer = -1, gesture;
     private float originX, originY;
+    private long gestureSince;
     private boolean repeated, dragged;
     private final Board.Comb drag = new Board.Comb();
-    private float halfSpace;
+    private float halfSpace, verticalTravel;
 
-    private void dragSpace(float x) {
-        int steps = drag.sample((x - originX) / halfSpace);
+    private void dragSpace(float x, float y) {
+        int steps = drag.sample(x - originX, y - originY, halfSpace, verticalTravel);
         if (steps == 0) return;
         dragged = true;
         ime.board().selection = pressed;
-        ime.moveCaret(steps);
+        ime.moveCaret(drag.arrow(steps), steps);
     }
     private final Runnable repeat = new Runnable() {
         @Override public void run() {
@@ -89,7 +89,7 @@ final class Keyboard extends View {
     }
 
     private void locate(Key key) {
-        float dx = (getWidth() - 12 * dp) / 100;
+        float dx = (getWidth() - 12 * dp) / Layout.COLUMNS;
         float dy = (getHeight() - 12 * dp) / 4;
         float x = 8 * dp + dx * key.x, y = 8 * dp + dy * key.y;
         bounds.set(x, y, x + dx * key.width - 4 * dp, y + dy - 4 * dp);
@@ -98,7 +98,11 @@ final class Keyboard extends View {
     private void text(Canvas canvas, String label, float x, float y, int color, int size, boolean strong) {
         paint.setColor(color);
         paint.setTextSize(size * dp);
+        paint.setTextScaleX(1);
         paint.setTypeface(strong ? bold : type);
+        float available = bounds.width() - 2 * dp;
+        if (available > 0 && paint.measureText(label) > available)
+            paint.setTextScaleX(available / paint.measureText(label));
         canvas.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2, paint);
     }
 
@@ -122,8 +126,10 @@ final class Keyboard extends View {
             int preview = held ? gesture : i == board.origin ? board.preview : 0;
             String label = preview > 0 && !key.labels[preview].isEmpty()
                     ? key.labels[preview] : board.center(key, true);
-            int size = label.length() == 1 || key.width > 20 ? 16 : 12;
-            if (key.values[0].equals("nav")) size = 12;
+            if (bounds.width() < 48 * dp) label = Layout.compact(label);
+            int size = label.length() == 1 || key.width > 2 ? 16 : 12;
+            if (bounds.width() < 38 * dp && bounds.height() < 48 * dp) size = 11;
+            if (key.values[0].equals("nav")) size = bounds.width() < 80 * dp ? 10 : 12;
             text(canvas, label, bounds.centerX(), bounds.centerY(), bright ? colors[Layout.FLOOR] : colors[Layout.LABEL],
                     size, selected || active);
             if (held) continue;
@@ -131,14 +137,18 @@ final class Keyboard extends View {
             for (int j = 1; j < 9; j++) {
                 String hint = key.labels[j];
                 if (hint.isEmpty()) continue;
-                if (key.values[0].equals("nav") && bounds.width() < 84 * dp && j <= 4) {
-                    hint = SHORT_NAV[j];
-                }
+                boolean nav = key.values[0].equals("nav");
+                boolean ctrl = key.values[0].equals("ctrl");
+                boolean narrow = bounds.width() < 52 * dp;
+                if ((nav && bounds.width() < 110 * dp) || narrow) hint = Layout.compact(hint);
                 boolean on = board.active(key.values[j]) || preview == j;
-                int font = bounds.width() >= 72 * dp && bounds.height() >= 48 * dp ? 12 : 8;
-                float pad = Math.max(font, hint.length() * font * 0.34f + 2) * dp;
+                int font = bounds.width() >= (nav ? 110 : 72) * dp && bounds.height() >= 48 * dp ? 12 : 8;
+                if (ctrl) font = narrow ? 7 : 9;
+                float pad = Math.max(font, hint.length() * font * 0.30f + 2) * dp;
+                if (ctrl && narrow) pad = bounds.width() / 4;
                 float x = bounds.centerX() + DX[j] * (bounds.width() / 2 - pad);
                 float y = bounds.centerY() + DY[j] * (bounds.height() / 2 - 8 * dp);
+                if (narrow) y = bounds.centerY() + DY[j] * bounds.height() * 0.38f;
                 text(canvas, hint, x, y, bright ? colors[Layout.FLOOR] : on ? colors[Layout.FOCUS] : colors[Layout.LABEL], font, on);
                 if (board.active(key.values[j])) mark(canvas, x, y + (DY[j] < 0 ? 7 : -7) * dp, board, key.values[j], bright);
             }
@@ -161,6 +171,7 @@ final class Keyboard extends View {
         }
         if (action == MotionEvent.ACTION_DOWN) {
             reset();
+            gestureSince = event.getEventTime();
             originX = event.getX();
             originY = event.getY();
             for (int i = 0; i < Layout.KEYS.length; i++) {
@@ -168,7 +179,10 @@ final class Keyboard extends View {
                 locate(key);
                 if (!bounds.contains(originX, originY)) continue;
                 pressed = i;
-                if (i == Layout.SPACE_INDEX) halfSpace = Math.max(dp, bounds.width() / 2);
+                if (i == Layout.SPACE_INDEX) {
+                    halfSpace = Math.max(dp, bounds.width() / 2);
+                    verticalTravel = Math.max(dp, Math.min(30 * dp, bounds.height() / 2 + 3 * dp));
+                }
                 pointer = event.getPointerId(0);
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 if (key.values[0].equals("backspace")) postDelayed(repeat, 400);
@@ -180,17 +194,22 @@ final class Keyboard extends View {
         if (pressed < 0 || index < 0) return true;
         float dx = event.getX(index) - originX, dy = event.getY(index) - originY;
         if (pressed == Layout.SPACE_INDEX) {
-            for (int i = 0; i < event.getHistorySize(); i++) dragSpace(event.getHistoricalX(index, i));
-            dragSpace(event.getX(index));
-            gesture = Math.abs(dy) >= 12 * dp ? 7 : 0;
-        } else gesture = Board.flick(dx, dy, 12 * dp);
+            for (int i = 0; i < event.getHistorySize(); i++) {
+                dragSpace(event.getHistoricalX(index, i), event.getHistoricalY(index, i));
+            }
+            dragSpace(event.getX(index), event.getY(index));
+        } else {
+            int next = Board.flick(dx, dy, 12 * dp);
+            if (next != gesture) gestureSince = event.getEventTime();
+            gesture = next;
+        }
         if (gesture != 0) removeCallbacks(repeat);
         invalidate();
         if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
                 && index == event.getActionIndex()) {
             if (!repeated && !dragged) {
                 ime.board().selection = pressed;
-                ime.runAction(Board.FLICKS[gesture], event.getEventTime() - event.getDownTime() >= 600);
+                ime.runAction(Board.FLICKS[gesture], event.getEventTime() - gestureSince >= 600);
             }
             reset();
         }
