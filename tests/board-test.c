@@ -234,6 +234,19 @@ static void navigation_test(void) {
   assert(board.nav && board.selection == START + 1);
   dispatch("nav");
   dispatch("comb");
+  const char *rim[] = {"-32766 0", "32766 0", "0 32766", "0 -32766"};
+  const char *dirs[] = {"left", "right", "up", "down"};
+  for (int i = 0; i < 4; i++) {
+    assert(!strcmp(left_stick(rim[i]), dirs[i]) && caret_steps() == 2);
+    assert(!*left_stick(rim[i]) && !caret_steps());
+    assert(!*left_stick("0 0"));
+  }
+  assert(!strcmp(left_stick("0 29489"), "up") && caret_steps() == 1);
+  assert(!strcmp(left_stick("0 29490"), "up") && caret_steps() == 1);
+  assert(!*left_stick("0 29000") && !*left_stick("0 32000"));
+  assert(!*left_stick("0 28000"));
+  assert(!strcmp(left_stick("0 30000"), "up") && caret_steps() == 1);
+  assert(!*left_stick("0 0"));
   assert(!*left_stick("16382 0"));
   assert(!strcmp(left_stick("16383 0"), "right") && caret_steps() == 1);
   assert(!*left_stick("16000 30000"));

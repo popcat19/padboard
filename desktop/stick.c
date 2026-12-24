@@ -17,7 +17,7 @@ int caret_steps(void) { return steps; }
 
 // Coordinates follow screen axes. Lock only after crossing the first tooth.
 static int sample(Comb *state, double x, double y, double horizontal,
-                  double vertical, int across, int down) {
+                  double vertical, bool left) {
   if (hypot(x / horizontal, y / vertical) < 3000. / 32767) {
     *state = (Comb){0};
     return 0;
@@ -25,14 +25,18 @@ static int sample(Comb *state, double x, double y, double horizontal,
   bool up_down =
       state->axis == VERTICAL || (state->axis == FREE && fabs(y) > fabs(x));
   double value = up_down ? y / vertical : x / horizontal;
-  int count = up_down ? down : across;
+  // The stick can fall short of full scale at the physical rim. Keep the
+  // first LS step at half travel and reserve the outer 10% for the second.
+  int count = left ? 2 : up_down ? 3 : 5;
+  double rim = left ? .9 : 1.;
   if (value * state->teeth < 0)
     state->teeth = 0;
   int before = abs(state->teeth), after = before;
   double travel = fabs(value);
-  while (after > 0 && travel < (double)after / count - .03)
+  while (after > 0 && travel < fmin((double)after / count, rim) - .03)
     after--;
-  while (after < count && travel + .5 / 32767 >= (double)(after + 1) / count)
+  while (after < count &&
+         travel + .5 / 32767 >= fmin((double)(after + 1) / count, rim))
     after++;
   if (after)
     state->axis = up_down ? VERTICAL : HORIZONTAL;
@@ -42,7 +46,7 @@ static int sample(Comb *state, double x, double y, double horizontal,
 }
 
 int comb(Comb *state, double x, double y, double horizontal, double vertical) {
-  return sample(state, x, y, horizontal, vertical, 5, 3);
+  return sample(state, x, y, horizontal, vertical, false);
 }
 
 const char *caret_action(const Comb *state, int delta) {
@@ -155,7 +159,7 @@ const char *left_stick(const char *packet) {
     left_blocked = left_displaced;
     return "";
   }
-  int delta = sample(&left_comb, x, -y, 32767, 32767, 2, 2);
+  int delta = sample(&left_comb, x, -y, 32767, 32767, true);
   if (!delta)
     return "";
   cancel_stick();

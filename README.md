@@ -36,7 +36,7 @@ The executable needs a Wayland session with layer-shell and virtual-keyboard sup
 
 With the desktop Kanata profile, double-tap Start within 200 ms to open or close Padboard. A single tap while hidden does nothing. While open, tap Start to jump to Nav and steer the caret with the D-pad. Tap again to restore the previous highlight and mode. The single tap waits for the double-tap window.
 
-Tap Select once to switch the left stick between pointer and D-pad. In D-pad mode, tilt halfway for one step or all the way for two. The first step locks the axis. Hold still or return inward for no output. Ease back and push again to repeat steps, or center to change axis. Nav sends arrow keys instead of moving the highlight. Double-tapping Select within 300 ms switches controller mouse mode.
+Tap Select once to switch the left stick between pointer and D-pad. In D-pad mode, tilt halfway for one step or reach 90% travel for two. The first step locks the axis. Hold still or return inward for no output. Ease back and push again to repeat steps, or center to change axis. Nav sends arrow keys instead of moving the highlight. Double-tapping Select within 300 ms switches controller mouse mode.
 
 R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right stick flicks. These mappings live outside this repo. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. Release to send it from the original key. A short tap sends the center.
 
