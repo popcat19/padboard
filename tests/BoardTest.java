@@ -160,7 +160,90 @@ public final class BoardTest {
         expect(Board.movement("up", 0, 0.2f), "");
     }
 
+    private static void start() {
+        Board.Start start = new Board.Start();
+        if (start.tap(10) || start.expire(310) || !start.tap(310) || start.expire(311))
+            throw new AssertionError("inclusive double Start");
+        if (start.tap(400) || !start.expire(701) || start.expire(702) || start.tap(703))
+            throw new AssertionError("single Start deadline");
+        start.reset();
+        if (start.expire(2000) || start.tap(2001)) throw new AssertionError("cancel Start");
+
+        Board board = new Board();
+        board.selection = 4;
+        board.stick(1, 0);
+        board.jumpNav();
+        expect(board.stick(0, 0), "");
+        expect(Layout.KEYS[board.selection].values[0], "nav");
+        expect(board.apply("left"), "cursorLeft");
+        board.jumpNav();
+        if (board.nav || board.selection != 4 || board.saved != Layout.SPACE_INDEX)
+            throw new AssertionError("restore highlight");
+        board.jumpNav();
+        board.apply("select");
+        if (board.selection != 4 || board.nav) throw new AssertionError("exit via Nav");
+        board.jumpNav();
+        board.apply("cycle");
+        if (board.saved != 4) throw new AssertionError("cycle saved temporary Nav");
+        board.selection = Layout.NAV_INDEX;
+        board.apply("select");
+        board.jumpNav();
+        board.jumpNav();
+        expect(board.apply("down"), "cursorDown");
+        board.jumpNav();
+        board.release();
+        board.selection = 2;
+        board.jumpNav();
+        expect(board.apply("right"), "cursorRight");
+        board.jumpNav();
+        if (board.selection != 2 || board.nav) throw new AssertionError("stale Nav return");
+    }
+
+    private static void leftStick() {
+        Board board = new Board();
+        Board.LeftStick stick = board.leftStick;
+        expect(stick.sample(1, 0), "right");
+        stick.toggle();
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0, 0), "");
+        String move = stick.sample(1, 0);
+        expect(move, "right");
+        if (stick.steps != 3) throw new AssertionError("horizontal count");
+        for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "");
+        if (board.selection != Layout.START + 3) throw new AssertionError("highlight comb");
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0.98f, 1), "");
+        expect(stick.sample(0.6f, 1), "");
+        expect(stick.sample(1, 0), "right");
+        if (stick.steps != 2) throw new AssertionError("rearm");
+        expect(stick.sample(-1, 0), "left");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0.4f, 0), "right");
+        board.apply("cycle");
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0.4f, 0), "right");
+        board.jumpNav();
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0, 0), "");
+        move = stick.sample(0, -1);
+        if (stick.steps != 3) throw new AssertionError("vertical count");
+        for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "cursorUp");
+        expect(stick.sample(0, -1), "");
+        expect(stick.sample(0, 1), "down");
+        stick.toggle();
+        expect(stick.sample(0, 1), "");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0, 1), "down");
+        stick.toggle();
+        stick.reset();
+        expect(stick.sample(0.4f, 0), "");
+        if (stick.steps != 0 || stick.combing) throw new AssertionError("reset comb");
+    }
+
     public static void main(String[] args) {
+        start();
+        leftStick();
         repeat();
         movement();
         triggers();

@@ -88,9 +88,10 @@ for method, table in [("shifted", "shifted"), ("compact", "compact_labels")]:
     c.append("};")
     java.append("default: return key; }}")
 start = next(i for i, k in enumerate(keys) if k[3][0] == "g")
-space = next(i for i, k in enumerate(keys) if k[3][0] == "space")
-c.append(f"#define SPACE_INDEX {space}")
-java.append(f"static final int SPACE_INDEX = {space};")
+for key in ("space", "nav"):
+    index = next(i for i, k in enumerate(keys) if k[3][0] == key)
+    c.append(f"#define {key.upper()}_INDEX {index}")
+    java.append(f"static final int {key.upper()}_INDEX = {index};")
 c.append(f"#define START {start}")
 java.append(f"static final int START = {start};")
 defaults = ",".join("0x" + channel for channel in palette(20))

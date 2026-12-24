@@ -51,6 +51,32 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
         run("status")
         if run("select") != "g":
             raise AssertionError(f"{packet} left Shift held")
+    ls = Path(os.environ["XDG_RUNTIME_DIR"]) / "padboard-test-stick.ls"
+    assert not ls.exists()
+    run("comb")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as left:
+        left.connect(str(ls))
+        left.send(b"32767 0")
+        run("status")
+        assert run("select") == "k"
+        run("jump-nav")
+        assert run("left") == "cursorLeft"
+        run("jump-nav")
+        assert run("select") == "k"
+        left.send(b"-32767 0")
+        run("status")
+        assert run("select") == "k"
+        left.send(b"0 0")
+        run("status")
+        left.send(b"-32767 0")
+        run("status")
+        assert run("select") == "g"
+        run("comb")
+        assert not ls.exists()
+    run("comb")
+    client.send(b"release")
+    run("status")
+    assert not ls.exists()
     run("cycle")
     run("left")
     run("left")

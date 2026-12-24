@@ -201,7 +201,7 @@ static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
     if (delta) {
       combed = true;
       board.pointer_repeat.due = 0;
-      board.nav = false;
+      leave_nav();
       board.selection = board.pressed;
       const char *action = caret_action(&pointer_comb, delta);
       for (int i = 0; i < abs(delta); i++)
@@ -222,7 +222,7 @@ static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
 static void release(bool commit) {
   if (commit && !combed && !board.pointer_repeat.fired && board.pressed >= 0) {
     if (board.pressed != board.selection)
-      board.nav = false;
+      leave_nav();
     board.selection = board.pressed;
     const char *text = activate(board.drag ? board.drag : "select",
                                 millis() - pressed_at >= 600);
@@ -249,7 +249,7 @@ static void motion(void *data, struct wl_pointer *p, uint32_t time,
   if (key != board.hover || (key >= 0 && key != board.selection)) {
     if (key >= 0) {
       if (key != board.selection)
-        board.nav = false;
+        leave_nav();
       board.selection = key;
     }
     board.hover = key;

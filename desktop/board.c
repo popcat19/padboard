@@ -22,7 +22,8 @@ static const char *commands[] = {
     "ctrl",      "alt",        "meta",      "nav",        "caps",
     "tab",       "escape",     "delete",    "home",       "end",
     "pageUp",    "pageDown",   "cursorUp",  "cursorDown", "cycle",
-    "release",   "lock-shift", "lock-ctrl", "lock-alt"};
+    "release",   "lock-shift", "lock-ctrl", "lock-alt",   "jump-nav",
+    "comb"};
 static const char *flicks[] = {"select",   "flick-nw", "flick-ne",
                                "flick-sw", "flick-se", "flick-w",
                                "flick-e",  "flick-n",  "flick-s"};
@@ -98,7 +99,19 @@ void cancel_holds(void) {
   board.drag = board.remote_hold = NULL;
 }
 
+void leave_nav(void) { board.nav = board.jumping = false; }
+
+static void return_from_nav(void) {
+  if (board.jumping) {
+    board.selection = board.previous_key;
+    board.nav = board.previous_nav;
+    board.jumping = false;
+  }
+}
+
 void release_modifiers(void) {
+  return_from_nav();
+  set_combing(false);
   board.mods = board.locks = board.output_mods = 0;
   board.caps = board.nav = board.shift_held = false;
   cancel_holds();
@@ -129,9 +142,28 @@ const char *activate(const char *action, bool long_press) {
     release_modifiers();
     return "";
   }
-  if (!strcmp(action, "cycle")) {
+  if (!strcmp(action, "comb")) {
+    cancel_holds();
+    cancel_stick();
+    set_combing(!board.combing);
+    return "";
+  }
+  if (!strcmp(action, "jump-nav") || !strcmp(action, "cycle")) {
     cancel_stick();
     cancel_holds();
+    cancel_left();
+    if (!strcmp(action, "jump-nav")) {
+      if (board.jumping)
+        return_from_nav();
+      else {
+        board.previous_key = board.selection;
+        board.previous_nav = board.nav;
+        board.jumping = board.nav = true;
+        board.selection = NAV_INDEX;
+      }
+      return "";
+    }
+    return_from_nav();
     int old = board.selection;
     board.selection = board.saved;
     board.saved = old;
@@ -168,9 +200,13 @@ const char *activate(const char *action, bool long_press) {
     board.closed = true;
   } else if (!strcmp(action, "caps"))
     board.caps = !board.caps;
-  else if (!strcmp(action, "nav"))
-    board.nav = !board.nav;
-  else {
+  else if (!strcmp(action, "nav")) {
+    cancel_left();
+    if (board.jumping)
+      return_from_nav();
+    else
+      board.nav = !board.nav;
+  } else {
     board.output_mods = modifiers();
     if (board.output_mods == SHIFT && strlen(action) == 1)
       board.output_mods = 0;
@@ -302,18 +338,21 @@ void draw(unsigned char *data, int width, int height) {
     }
   }
   const char *footer =
-      width < 560
-          ? "R3 Type   /   L3 Cycle   /   L2 Shift   /   R2 Enter"
-          : "D-pad  Move    /    R3  Type    /    L3  Cycle    /    R  Flick   "
-            " /    L2  Shift    /    R2  Enter    /    Start  Close";
+      width < 660 ? "R3 Type  /  Start Nav  /  2x Close  /  Select LS"
+                  : "R3 Type   /   L3 Cycle   /   L2 Shift   /   R2 Enter   /  "
+                    " Start Nav   /   2x Start Close   /   Select LS";
   if (board.selection == SPACE_INDEX)
-    footer = width < 450 ? "R   5 across / 3 vertical   ·   L3 Cycle"
-                         : "R   5 across / 3 vertical     /     L3   Cycle     "
-                           "/     R3   Space";
-  if (board.nav)
-    footer = width < 400
-                 ? "Navigation   /   Select nav to exit"
-                 : "Navigation    /    D-pad  Cursor    /    R3 on nav to exit";
+    footer = "R   5 across / 3 vertical   /   L3 Cycle";
+  if (board.combing)
+    footer = "LS   3 steps   /   Select Mouse   /   Start Nav";
+  if (board.nav) {
+    if (board.jumping)
+      footer = board.combing ? "D-pad + LS Cursor   /   Start Return"
+                             : "D-pad Cursor   /   Start Return";
+    else
+      footer = board.combing ? "D-pad + LS Cursor   /   R3 on Nav to exit"
+                             : "D-pad Cursor   /   R3 on Nav to exit";
+  }
   char state[96] = {0};
   if (modifiers()) {
     const char *labels[] = {"Shift", "Ctrl", "Alt", "Meta"};

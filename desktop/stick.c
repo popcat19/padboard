@@ -1,4 +1,4 @@
-// Purpose: Resolve corner flicks on release or comb the caret on Space.
+// Purpose: Resolve flicks, Space caret combing and left-stick D-pad steps.
 #include "board.h"
 #include "layout.h"
 #include <math.h>
@@ -7,7 +7,8 @@
 #include <string.h>
 #include <time.h>
 
-static Comb stick_comb;
+static Comb stick_comb, left_comb;
+static bool left_blocked, left_displaced;
 static int steps;
 static bool blocked, displaced;
 static long peak;
@@ -15,7 +16,8 @@ static long peak;
 int caret_steps(void) { return steps; }
 
 // Coordinates follow screen axes. Lock only after crossing the first tooth.
-int comb(Comb *state, double x, double y, double horizontal, double vertical) {
+static int sample(Comb *state, double x, double y, double horizontal,
+                  double vertical, int across) {
   if (hypot(x / horizontal, y / vertical) < 3000. / 32767) {
     *state = (Comb){0};
     return 0;
@@ -23,7 +25,7 @@ int comb(Comb *state, double x, double y, double horizontal, double vertical) {
   bool up_down =
       state->axis == VERTICAL || (state->axis == FREE && fabs(y) > fabs(x));
   double value = up_down ? y / vertical : x / horizontal;
-  int count = up_down ? 3 : 5;
+  int count = up_down ? 3 : across;
   if (value * state->teeth < 0)
     state->teeth = 0;
   int before = abs(state->teeth), after = before;
@@ -37,6 +39,10 @@ int comb(Comb *state, double x, double y, double horizontal, double vertical) {
   int sign = value < 0 ? -1 : 1;
   state->teeth = sign * after;
   return after > before ? sign * (after - before) : 0;
+}
+
+int comb(Comb *state, double x, double y, double horizontal, double vertical) {
+  return sample(state, x, y, horizontal, vertical, 5);
 }
 
 const char *caret_action(const Comb *state, int delta) {
@@ -83,7 +89,7 @@ static bool fire(Repeat *timer, int64_t time) {
 const char *repeat_due(int64_t time) {
   if (fire(&board.pointer_repeat, time)) {
     if (board.pressed != board.selection)
-      board.nav = false;
+      leave_nav();
     board.selection = board.pressed;
     return dispatch(board.drag ? board.drag : "select");
   }
@@ -116,6 +122,48 @@ const char *flick(double x, double y) {
   if (x < 0)
     return y > 0 ? "flick-nw" : "flick-sw";
   return y > 0 ? "flick-ne" : "flick-se";
+}
+
+static bool coordinates(const char *packet, long *x, long *y) {
+  char *end;
+  *x = strtol(packet, &end, 10);
+  if (end == packet || *end != ' ' || *x < -32767 || *x > 32767)
+    return false;
+  const char *second = end + 1;
+  *y = strtol(second, &end, 10);
+  return end != second && !*end && *y >= -32767 && *y <= 32767;
+}
+
+void cancel_left(void) {
+  left_blocked = left_displaced;
+  left_comb = (Comb){0};
+}
+
+void set_combing(bool enabled) {
+  left_displaced = false;
+  cancel_left();
+  board.combing = enabled;
+}
+
+const char *left_stick(const char *packet) {
+  steps = 0;
+  long x, y;
+  if (!board.combing || !coordinates(packet, &x, &y))
+    return "";
+  left_displaced = hypot(x, y) >= 3000;
+  if (left_blocked) {
+    left_blocked = left_displaced;
+    return "";
+  }
+  int delta = sample(&left_comb, x, -y, 32767, 32767, 3);
+  if (!delta)
+    return "";
+  cancel_stick();
+  cancel_holds();
+  steps = abs(delta);
+  if (left_comb.axis == VERTICAL)
+    return delta < 0 ? "up" : "down";
+  return delta < 0 ? "left" : "right";
 }
 
 const char *stick(const char *packet) {
@@ -155,13 +203,8 @@ const char *stick(const char *packet) {
     return "";
   if (!strcmp(packet, "reset"))
     return dispatch("release");
-  char *end;
-  long x = strtol(packet, &end, 10);
-  if (end == packet || *end != ' ' || x < -32767 || x > 32767)
-    return "";
-  const char *second = end + 1;
-  long y = strtol(second, &end, 10);
-  if (end == second || *end || y < -32767 || y > 32767)
+  long x, y;
+  if (!coordinates(packet, &x, &y))
     return "";
   if (stick_timeout() == 0)
     cancel_stick();

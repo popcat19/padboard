@@ -217,11 +217,59 @@ static void repeat_test(void) {
   board.selection = START;
 }
 
+static void navigation_test(void) {
+  board.selection = START;
+  int saved = board.saved;
+  assert(!*left_stick("32767 0") && !caret_steps());
+  stick("right");
+  dispatch("jump-nav");
+  assert(board.selection == NAV_INDEX && board.nav && board.jumping);
+  assert(!*stick("repeat-right"));
+  assert(!strcmp(stick("right"), "cursorRight"));
+  dispatch("jump-nav");
+  assert(!board.nav && board.selection == START + 1 && board.saved == saved);
+  dispatch("nav");
+  dispatch("jump-nav");
+  dispatch("jump-nav");
+  assert(board.nav && board.selection == START + 1);
+  dispatch("nav");
+  dispatch("comb");
+  assert(!*left_stick("10921 0"));
+  assert(!strcmp(left_stick("10922 0"), "right") && caret_steps() == 1);
+  assert(!*left_stick("10600 30000"));
+  assert(!strcmp(left_stick("32767 0"), "right") && caret_steps() == 2);
+  assert(!*left_stick("32767 0") && !caret_steps());
+  assert(!*left_stick("14000 0"));
+  assert(!strcmp(left_stick("32767 0"), "right") && caret_steps() == 2);
+  assert(!strcmp(left_stick("-32767 0"), "left") && caret_steps() == 3);
+  assert(!*left_stick("0 0"));
+  dispatch("jump-nav");
+  assert(!strcmp(dispatch(left_stick("0 32767")), "cursorUp") &&
+         caret_steps() == 3);
+  assert(!strcmp(dispatch(left_stick("0 -32767")), "cursorDown") &&
+         caret_steps() == 3);
+  assert(!*left_stick("0 -32768") && !caret_steps());
+  assert(!*left_stick("0 0"));
+  assert(!strcmp(left_stick("12000 0"), "right") && caret_steps() == 1);
+  dispatch("cycle");
+  assert(!*left_stick("32767 0") && !caret_steps());
+  assert(!*left_stick("0 0"));
+  assert(!strcmp(left_stick("0 32767"), "up") && caret_steps() == 3);
+  assert(board.selection == saved && board.saved == START + 1 && !board.nav);
+  dispatch("cycle");
+  dispatch("jump-nav");
+  stick("reset");
+  assert(!board.combing && !board.nav && !board.jumping &&
+         board.selection == START + 1);
+  board.selection = START;
+}
+
 int main(void) {
   palette_test();
   grid_test();
   corner_test();
   repeat_test();
+  navigation_test();
   assert(!*stick("shift-down") && modifiers() == SHIFT);
   assert(!*stick("probe") && modifiers() == SHIFT);
   assert(!strcmp(stick("select"), "G"));

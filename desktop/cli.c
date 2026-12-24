@@ -16,17 +16,26 @@
 #include <unistd.h>
 
 static struct sockaddr_un address = {.sun_family = AF_UNIX},
-                          analog = {.sun_family = AF_UNIX};
+                          analog = {.sun_family = AF_UNIX},
+                          left = {.sun_family = AF_UNIX};
 static bool headless;
 static volatile sig_atomic_t stopping;
 static void stop(int sig) { stopping = 1; }
 static const char *display;
-static int listener = -1, receiver = -1;
+static int listener = -1, receiver = -1, comb_fd = -1;
 typedef struct {
   char name[108], action[32];
 } Request;
 
+static void drop_comb(void) {
+  if (comb_fd >= 0) {
+    unlink(left.sun_path);
+    close(comb_fd);
+    comb_fd = -1;
+  }
+}
 static void cleanup(void) {
+  drop_comb();
   if (receiver >= 0) {
     unlink(analog.sun_path);
     close(receiver);
@@ -50,6 +59,12 @@ static int bind_local(struct sockaddr_un *path, int type) {
   return fd;
 }
 static bool emit(const char *output) {
+  // Socket lifetime is the capture signal. Closing it restores mouse routing
+  // even when the overlay exits without a final controller event.
+  if (!board.combing)
+    drop_comb();
+  else if (comb_fd < 0 && (comb_fd = bind_local(&left, SOCK_DGRAM)) < 0)
+    return false;
   return headless ||
          ((!*output || type_key(output)) && update_overlay(false) >= 0);
 }
@@ -76,13 +91,13 @@ static bool handle(int client) {
   send(client, reply, strlen(reply), MSG_NOSIGNAL);
   return true;
 }
-static bool read_stick(void) {
+static bool read_stick(int fd) {
   char packet[32] = {0};
-  ssize_t length = recv(receiver, packet, sizeof(packet), MSG_TRUNC);
+  ssize_t length = recv(fd, packet, sizeof(packet), MSG_TRUNC);
   if (length <= 0 || length >= (ssize_t)sizeof(packet) ||
       memchr(packet, 0, length))
     return true;
-  const char *action = stick(packet);
+  const char *action = fd == comb_fd ? left_stick(packet) : stick(packet);
   int count = caret_steps();
   if (!count)
     return emit(action);
@@ -115,8 +130,10 @@ static int serve(int ready_fd) {
   if (receiver < 0 || write(ready_fd, "1", 1) != 1)
     return 2;
   close(ready_fd);
-  struct pollfd fds[] = {
-      {listener, POLLIN, 0}, {wayland, POLLIN, 0}, {receiver, POLLIN, 0}};
+  struct pollfd fds[] = {{listener, POLLIN, 0},
+                         {wayland, POLLIN, 0},
+                         {receiver, POLLIN, 0},
+                         {-1, POLLIN, 0}};
   struct timespec last;
   clock_gettime(CLOCK_MONOTONIC, &last);
   while (!board.closed && !stopping) {
@@ -126,7 +143,8 @@ static int serve(int ready_fd) {
       timeout = repeat;
     if (!headless && (timeout < 0 || timeout > 1000))
       timeout = 1000;
-    if (poll(fds, 3, timeout) < 0) {
+    fds[3].fd = comb_fd;
+    if (poll(fds, 4, timeout) < 0) {
       if (errno == EINTR)
         continue;
       return 2;
@@ -151,7 +169,9 @@ static int serve(int ready_fd) {
       return 2;
     if (board.closed)
       break;
-    if (fds[2].revents && !read_stick())
+    if (fds[2].revents && !read_stick(receiver))
+      return 2;
+    if (fds[3].revents && comb_fd >= 0 && !read_stick(comb_fd))
       return 2;
     if (board.closed)
       break;
@@ -214,7 +234,7 @@ int main(int argc, char **argv) {
     fputs("usage: padboard "
           "toggle|show|hide|release|lock-{shift,ctrl,alt}|status|up|down|left|"
           "right|cycle|select|flick-{nw,ne,sw,se,n,s,w,e}|shift|ctrl|alt|"
-          "meta|nav|caps|backspace|space|"
+          "meta|nav|jump-nav|comb|caps|backspace|space|"
           "enter|tab|escape|delete|home|end|pageUp|pageDown|cursor{Left,Right,"
           "Up,Down}\n",
           stderr);
@@ -243,6 +263,8 @@ int main(int argc, char **argv) {
                    "%s/padboard-%s-stick.sock", dir, suffix);
   if (n < 0 || (size_t)n >= sizeof(analog.sun_path))
     return 2;
+  snprintf(left.sun_path, sizeof(left.sun_path), "%s/padboard-%s-stick.ls", dir,
+           suffix);
   snprintf(address.sun_path, sizeof(address.sun_path), "%s/padboard-%s.sock",
            dir, suffix);
   char path[sizeof(address.sun_path) + 6];

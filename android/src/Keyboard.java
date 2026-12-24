@@ -154,6 +154,7 @@ final class Keyboard extends View {
             int preview = held ? gesture : i == board.origin ? board.preview : 0;
             String label = preview > 0 && !key.labels[preview].isEmpty()
                     ? key.labels[preview] : board.center(key, true);
+            if (i == Layout.SPACE_INDEX && preview == 0 && board.leftStick.combing) label = "Space · LS 3";
             if (bounds.width() < 48 * dp) label = Layout.compact(label);
             int size = label.length() == 1 || key.width > 2 ? 16 : 12;
             if (bounds.width() < 38 * dp && bounds.height() < 48 * dp) size = 11;

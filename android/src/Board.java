@@ -1,4 +1,4 @@
-// Purpose: Resolve taps, flicks and held modifiers without Android dependencies.
+// Purpose: Resolve taps, flicks, gamepad gestures and held modifiers without Android dependencies.
 package wine.dawn.padboard;
 
 import java.util.Locale;
@@ -14,6 +14,28 @@ final class Board {
     int steps;
 
     static final int DELAY = 400, INTERVAL = 72, LOCK = 600;
+
+    static final class Start {
+        private long deadline;
+
+        long deadline() { return deadline; }
+        void reset() { deadline = 0; }
+
+        boolean expire(long now) {
+            if (deadline == 0 || now < deadline) return false;
+            reset();
+            return true;
+        }
+
+        boolean tap(long time) {
+            if (deadline != 0 && time < deadline) {
+                reset();
+                return true;
+            }
+            deadline = time + 301;
+            return false;
+        }
+    }
 
     static final class Repeat {
         private int source;
@@ -82,7 +104,55 @@ final class Board {
         return magnitude > 0.55f || next.equals(current) ? next : "";
     }
 
+    final LeftStick leftStick = new LeftStick();
+
+    static final class LeftStick {
+        private final Comb comb = new Comb(3);
+        private boolean displaced, blocked;
+        boolean combing;
+        int steps;
+        String current = "";
+
+        void toggle() {
+            combing = !combing;
+            clearMotion();
+        }
+
+        private void clearMotion() {
+            blocked = displaced;
+            comb.reset();
+            steps = 0;
+            current = "";
+        }
+
+        void reset() {
+            displaced = false;
+            combing = false;
+            clearMotion();
+        }
+
+        String sample(float x, float y) {
+            steps = 0;
+            displaced = Math.hypot(x, y) >= 3000.0 / 32767;
+            if (blocked) {
+                blocked = displaced;
+                return "";
+            }
+            if (!combing) return current = movement(current, x, y);
+            int delta = comb.sample(x, y, 1, 1);
+            steps = Math.abs(delta);
+            if (steps == 0) return "";
+            if (comb.vertical) return delta < 0 ? "up" : "down";
+            return delta < 0 ? "left" : "right";
+        }
+    }
+
     static final class Comb {
+        private final int horizontal;
+
+        Comb() { this(5); }
+        Comb(int horizontal) { this.horizontal = horizontal; }
+
         private int teeth;
         private boolean locked, vertical;
 
@@ -105,7 +175,7 @@ final class Board {
             }
             if (!locked) vertical = Math.abs(y) > Math.abs(x);
             float value = vertical ? y / height : x / width;
-            int count = vertical ? 3 : 5;
+            int count = vertical ? 3 : horizontal;
             if (value * teeth < 0) teeth = 0;
             int before = Math.abs(teeth), after = before;
             float travel = Math.abs(value);
@@ -143,6 +213,8 @@ final class Board {
     void release() {
         mods = locks = outputMods = 0;
         left.button = left.axis = right.button = right.axis = false;
+        leftStick.reset();
+        if (returnKey >= 0) jumpNav();
         caps = nav = false;
         cancelStick();
     }
@@ -162,7 +234,25 @@ final class Board {
             mods |= bit;
         }
     }
+    private int returnKey = -1;
+    private boolean returnNav;
     boolean caps, nav;
+
+    void jumpNav() {
+        leftStick.clearMotion();
+        cancelStick();
+        if (returnKey >= 0) {
+            selection = returnKey;
+            nav = returnNav;
+            returnKey = -1;
+            return;
+        }
+        returnKey = selection;
+        returnNav = nav;
+        selection = Layout.NAV_INDEX;
+        nav = true;
+    }
+
     int preview, origin;
     private float peak;
     private int peakDirection;
@@ -277,6 +367,8 @@ final class Board {
             return "";
         }
         if (action.equals("cycle")) {
+            if (returnKey >= 0) jumpNav();
+            else leftStick.clearMotion();
             int old = selection;
             selection = saved;
             saved = old;
@@ -285,7 +377,10 @@ final class Board {
             return "";
         }
         Key key = Layout.KEYS[selection];
-        if (!key.values[0].equals("nav")) nav = false;
+        if (!key.values[0].equals("nav")) {
+            nav = false;
+            returnKey = -1;
+        }
         int direction = direction(action);
         if (direction >= 0) {
             if (!nav) {
@@ -308,7 +403,13 @@ final class Board {
             case "": return "";
             case "hide": release(); return "hide";
             case "caps": caps = !caps; return "";
-            case "nav": nav = !nav; return "";
+            case "nav":
+                if (returnKey >= 0) jumpNav();
+                else {
+                    leftStick.clearMotion();
+                    nav = !nav;
+                }
+                return "";
             default:
                 outputMods = modifiers();
                 if (outputMods == SHIFT && action.length() == 1) outputMods = 0;
