@@ -234,27 +234,28 @@ static void navigation_test(void) {
   assert(board.nav && board.selection == START + 1);
   dispatch("nav");
   dispatch("comb");
-  assert(!*left_stick("10921 0"));
-  assert(!strcmp(left_stick("10922 0"), "right") && caret_steps() == 1);
-  assert(!*left_stick("10600 30000"));
-  assert(!strcmp(left_stick("32767 0"), "right") && caret_steps() == 2);
+  assert(!*left_stick("16382 0"));
+  assert(!strcmp(left_stick("16383 0"), "right") && caret_steps() == 1);
+  assert(!*left_stick("16000 30000"));
+  assert(!strcmp(left_stick("32767 0"), "right") && caret_steps() == 1);
   assert(!*left_stick("32767 0") && !caret_steps());
   assert(!*left_stick("14000 0"));
   assert(!strcmp(left_stick("32767 0"), "right") && caret_steps() == 2);
-  assert(!strcmp(left_stick("-32767 0"), "left") && caret_steps() == 3);
+  assert(!strcmp(left_stick("-32767 0"), "left") && caret_steps() == 2);
   assert(!*left_stick("0 0"));
   dispatch("jump-nav");
+  assert(!*left_stick("0 16382"));
   assert(!strcmp(dispatch(left_stick("0 32767")), "cursorUp") &&
-         caret_steps() == 3);
+         caret_steps() == 2);
   assert(!strcmp(dispatch(left_stick("0 -32767")), "cursorDown") &&
-         caret_steps() == 3);
+         caret_steps() == 2);
   assert(!*left_stick("0 -32768") && !caret_steps());
   assert(!*left_stick("0 0"));
-  assert(!strcmp(left_stick("12000 0"), "right") && caret_steps() == 1);
+  assert(!strcmp(left_stick("17000 0"), "right") && caret_steps() == 1);
   dispatch("cycle");
   assert(!*left_stick("32767 0") && !caret_steps());
   assert(!*left_stick("0 0"));
-  assert(!strcmp(left_stick("0 32767"), "up") && caret_steps() == 3);
+  assert(!strcmp(left_stick("0 32767"), "up") && caret_steps() == 2);
   assert(board.selection == saved && board.saved == START + 1 && !board.nav);
   dispatch("cycle");
   dispatch("jump-nav");

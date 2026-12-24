@@ -162,9 +162,9 @@ public final class BoardTest {
 
     private static void start() {
         Board.Start start = new Board.Start();
-        if (start.tap(10) || start.expire(310) || !start.tap(310) || start.expire(311))
+        if (start.tap(10) || start.expire(210) || !start.tap(210) || start.expire(211))
             throw new AssertionError("inclusive double Start");
-        if (start.tap(400) || !start.expire(701) || start.expire(702) || start.tap(703))
+        if (start.tap(400) || !start.expire(601) || start.expire(602) || start.tap(603))
             throw new AssertionError("single Start deadline");
         start.reset();
         if (start.expire(2000) || start.tap(2001)) throw new AssertionError("cancel Start");
@@ -208,26 +208,29 @@ public final class BoardTest {
         expect(stick.sample(0, 0), "");
         String move = stick.sample(1, 0);
         expect(move, "right");
-        if (stick.steps != 3) throw new AssertionError("horizontal count");
+        if (stick.steps != 2) throw new AssertionError("horizontal count");
         for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "");
-        if (board.selection != Layout.START + 3) throw new AssertionError("highlight comb");
+        if (board.selection != Layout.START + 2) throw new AssertionError("highlight comb");
         expect(stick.sample(1, 0), "");
         expect(stick.sample(0.98f, 1), "");
         expect(stick.sample(0.6f, 1), "");
         expect(stick.sample(1, 0), "right");
-        if (stick.steps != 2) throw new AssertionError("rearm");
+        if (stick.steps != 1) throw new AssertionError("rearm");
         expect(stick.sample(-1, 0), "left");
         expect(stick.sample(0, 0), "");
-        expect(stick.sample(0.4f, 0), "right");
+        expect(stick.sample(0.49f, 0), "");
+        expect(stick.sample(0.5f, 0), "right");
         board.apply("cycle");
         expect(stick.sample(1, 0), "");
         expect(stick.sample(0, 0), "");
-        expect(stick.sample(0.4f, 0), "right");
+        expect(stick.sample(0.49f, 0), "");
+        expect(stick.sample(0.5f, 0), "right");
         board.jumpNav();
         expect(stick.sample(1, 0), "");
         expect(stick.sample(0, 0), "");
+        expect(stick.sample(0, -0.49f), "");
         move = stick.sample(0, -1);
-        if (stick.steps != 3) throw new AssertionError("vertical count");
+        if (stick.steps != 2) throw new AssertionError("vertical count");
         for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "cursorUp");
         expect(stick.sample(0, -1), "");
         expect(stick.sample(0, 1), "down");

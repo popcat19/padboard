@@ -17,7 +17,7 @@ int caret_steps(void) { return steps; }
 
 // Coordinates follow screen axes. Lock only after crossing the first tooth.
 static int sample(Comb *state, double x, double y, double horizontal,
-                  double vertical, int across) {
+                  double vertical, int across, int down) {
   if (hypot(x / horizontal, y / vertical) < 3000. / 32767) {
     *state = (Comb){0};
     return 0;
@@ -25,7 +25,7 @@ static int sample(Comb *state, double x, double y, double horizontal,
   bool up_down =
       state->axis == VERTICAL || (state->axis == FREE && fabs(y) > fabs(x));
   double value = up_down ? y / vertical : x / horizontal;
-  int count = up_down ? 3 : across;
+  int count = up_down ? down : across;
   if (value * state->teeth < 0)
     state->teeth = 0;
   int before = abs(state->teeth), after = before;
@@ -42,7 +42,7 @@ static int sample(Comb *state, double x, double y, double horizontal,
 }
 
 int comb(Comb *state, double x, double y, double horizontal, double vertical) {
-  return sample(state, x, y, horizontal, vertical, 5);
+  return sample(state, x, y, horizontal, vertical, 5, 3);
 }
 
 const char *caret_action(const Comb *state, int delta) {
@@ -155,7 +155,7 @@ const char *left_stick(const char *packet) {
     left_blocked = left_displaced;
     return "";
   }
-  int delta = sample(&left_comb, x, -y, 32767, 32767, 3);
+  int delta = sample(&left_comb, x, -y, 32767, 32767, 2, 2);
   if (!delta)
     return "";
   cancel_stick();

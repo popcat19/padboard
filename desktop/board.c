@@ -344,7 +344,7 @@ void draw(unsigned char *data, int width, int height) {
   if (board.selection == SPACE_INDEX)
     footer = "R   5 across / 3 vertical   /   L3 Cycle";
   if (board.combing)
-    footer = "LS   3 steps   /   Select Mouse   /   Start Nav";
+    footer = "LS   2 steps   /   Select Mouse   /   Start Nav";
   if (board.nav) {
     if (board.jumping)
       footer = board.combing ? "D-pad + LS Cursor   /   Start Return"

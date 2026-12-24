@@ -16,6 +16,7 @@ final class Board {
     static final int DELAY = 400, INTERVAL = 72, LOCK = 600;
 
     static final class Start {
+        private static final int DOUBLE_TAP_MS = 200;
         private long deadline;
 
         long deadline() { return deadline; }
@@ -32,7 +33,7 @@ final class Board {
                 reset();
                 return true;
             }
-            deadline = time + 301;
+            deadline = time + DOUBLE_TAP_MS + 1; // Include taps exactly on the boundary.
             return false;
         }
     }
@@ -107,7 +108,7 @@ final class Board {
     final LeftStick leftStick = new LeftStick();
 
     static final class LeftStick {
-        private final Comb comb = new Comb(3);
+        private final Comb comb = new Comb(2, 2);
         private boolean displaced, blocked;
         boolean combing;
         int steps;
@@ -148,10 +149,13 @@ final class Board {
     }
 
     static final class Comb {
-        private final int horizontal;
+        private final int across, down;
 
-        Comb() { this(5); }
-        Comb(int horizontal) { this.horizontal = horizontal; }
+        Comb() { this(5, 3); }
+        Comb(int across, int down) {
+            this.across = across;
+            this.down = down;
+        }
 
         private int teeth;
         private boolean locked, vertical;
@@ -175,7 +179,7 @@ final class Board {
             }
             if (!locked) vertical = Math.abs(y) > Math.abs(x);
             float value = vertical ? y / height : x / width;
-            int count = vertical ? 3 : horizontal;
+            int count = vertical ? down : across;
             if (value * teeth < 0) teeth = 0;
             int before = Math.abs(teeth), after = before;
             float travel = Math.abs(value);
