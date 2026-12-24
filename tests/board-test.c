@@ -152,6 +152,40 @@ static void grid_test(void) {
   board.selection = START;
 }
 
+static void controller_mod_test(void) {
+  board.selection = START;
+  for (unsigned i = 0; i < 2; i++) {
+    const char *name = i ? "alt" : "ctrl";
+    const char *repeat = i ? "repeat-alt" : "repeat-ctrl";
+    unsigned mod = i ? ALT : CTRL;
+    assert(!strcmp(stick("select"), "g"));
+    assert(!*stick(name) && modifiers() == mod);
+    assert(!*stick(repeat) && modifiers() == mod);
+    assert(!*stick("repeat-select") && modifiers() == mod);
+    assert(!*stick("right") && modifiers() == mod);
+    assert(!strcmp(stick("select"), "h") && board.output_mods == mod);
+    assert(!modifiers());
+    assert(!strcmp(stick("repeat-select"), "h") && !board.output_mods);
+    assert(!*stick(name) && modifiers() == mod);
+    assert(!*stick(name) && !modifiers());
+    assert(!*stick(name) && modifiers() == mod);
+    assert(!*stick("release") && !modifiers());
+    board.selection = START;
+  }
+}
+
+static void controller_escape_test(void) {
+  board.selection = START;
+  assert(!strcmp(stick("select"), "g"));
+  assert(!strcmp(stick("escape"), "escape"));
+  assert(board.selection == START && !board.closed);
+  assert(!*stick("repeat-escape") && !*stick("repeat-select"));
+  assert(!*stick("ctrl") && modifiers() == CTRL);
+  assert(!strcmp(stick("escape"), "escape"));
+  assert(board.output_mods == CTRL && !modifiers());
+  assert(!*stick("repeat-escape"));
+}
+
 static void repeat_test(void) {
   board.selection = START;
   assert(!*stick("repeat-select"));
@@ -287,6 +321,8 @@ int main(void) {
   palette_test();
   grid_test();
   corner_test();
+  controller_mod_test();
+  controller_escape_test();
   repeat_test();
   navigation_test();
   assert(!*stick("shift-down") && modifiers() == SHIFT);

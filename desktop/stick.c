@@ -182,6 +182,10 @@ const char *stick(const char *packet) {
     board.dirty = true;
     return "";
   }
+  if (!strcmp(packet, "ctrl") || !strcmp(packet, "alt")) {
+    board.remote_hold = NULL;
+    return dispatch(packet);
+  }
   if (!strcmp(packet, "cycle") || !strcmp(packet, "release"))
     return dispatch(packet);
   if (!strncmp(packet, "repeat-", 7)) {
@@ -194,15 +198,17 @@ const char *stick(const char *packet) {
     }
     return dispatch(board.remote_hold);
   }
-  static const char *const buttons[] = {"select", "enter", "space", "backspace",
-                                        "left",   "right", "up",    "down"};
+  static const char *const buttons[] = {"select",    "enter", "space",
+                                        "backspace", "left",  "right",
+                                        "up",        "down",  "escape"};
   for (size_t i = 0; i < sizeof(buttons) / sizeof(*buttons); i++) {
     if (strcmp(packet, buttons[i]))
       continue;
     if (peak)
       cancel_stick();
     cancel_holds();
-    if (strcmp(packet, "select") || repeatable(board.selection, packet)) {
+    if (strcmp(packet, "escape") &&
+        (strcmp(packet, "select") || repeatable(board.selection, packet))) {
       board.remote_hold = buttons[i];
       board.select_target = board.selection;
     }
