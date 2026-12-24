@@ -237,12 +237,15 @@ int hit(double x, double y, int width, int height) {
   }
   return -1;
 }
-static void color(cairo_t *c, unsigned rgb) {
-  cairo_set_source_rgb(c, (rgb >> 16) / 255., ((rgb >> 8) & 255) / 255.,
-                       (rgb & 255) / 255.);
+static void color(cairo_t *c, unsigned rgb, double alpha) {
+  cairo_set_source_rgba(c, (rgb >> 16) / 255., ((rgb >> 8) & 255) / 255.,
+                        (rgb & 255) / 255., alpha);
 }
 static void box(cairo_t *c, Rect b, int r, unsigned rgb) {
-  color(c, rgb);
+  // Replace the panel under each key so overlapping fills stay at 80%.
+  cairo_save(c);
+  cairo_set_operator(c, CAIRO_OPERATOR_SOURCE);
+  color(c, rgb, .8);
   cairo_new_sub_path(c);
   cairo_arc(c, b.x + b.w - r, b.y + r, r, -M_PI_2, 0);
   cairo_arc(c, b.x + b.w - r, b.y + b.h - r, r, 0, M_PI_2);
@@ -250,10 +253,11 @@ static void box(cairo_t *c, Rect b, int r, unsigned rgb) {
   cairo_arc(c, b.x + r, b.y + r, r, M_PI, 3 * M_PI_2);
   cairo_close_path(c);
   cairo_fill(c);
+  cairo_restore(c);
 }
 static void text(cairo_t *c, double x, double y, const char *s, unsigned rgb,
                  int size, bool bold) {
-  color(c, rgb);
+  color(c, rgb, 1.);
   cairo_select_font_face(
       c, ((unsigned char)*s) >= 128 ? "DejaVu Sans" : "Fredoka",
       CAIRO_FONT_SLANT_NORMAL,

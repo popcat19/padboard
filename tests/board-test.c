@@ -433,7 +433,17 @@ int main(void) {
       cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 816, 288);
   unsigned char *data = cairo_image_surface_get_data(surface);
   draw(data, 816, 288);
-  assert(data[3] == 0 && data[(12 * 816 + 32) * 4 + 3] == 255);
+  assert(data[3] == 0);
+  assert(data[(4 * 816 + 32) * 4 + 3] == 204);    // Panel
+  assert(data[(12 * 816 + 32) * 4 + 3] == 204);   // Key
+  assert(data[(75 * 816 + 350) * 4 + 3] == 204);  // Highlight
+  assert(data[(200 * 816 + 190) * 4 + 3] == 204); // Parked key
+  bool opaque_label = false;
+  for (int y = 24; y < 50; y++)
+    for (int x = 32; x < 60; x++)
+      if (data[(y * 816 + x) * 4 + 3] == 255)
+        opaque_label = true;
+  assert(opaque_label);
   cairo_surface_mark_dirty(surface);
   assert(cairo_surface_write_to_png(surface, "build/preview.png") ==
          CAIRO_STATUS_SUCCESS);
