@@ -56,14 +56,10 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     run("comb")
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as left:
         left.connect(str(ls))
-        left.send(b"32766 0")
-        left.send(b"0 0")
-        time.sleep(0.05)
-        assert run("select") == "h"
-        run("left")
-        left.send(b"32766 0")
-        time.sleep(0.05)
-        assert run("select") == "j"
+        for sample in (b"32766 0", b"6000 0", b"32766 0"):
+            left.send(sample)
+            run("status")
+            assert run("select") == "j"
         run("jump-nav")
         assert run("left") == "cursorLeft"
         run("jump-nav")
@@ -74,7 +70,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
         left.send(b"0 0")
         run("status")
         left.send(b"-32766 0")
-        time.sleep(0.05)
+        run("status")
         assert run("select") == "g"
         run("comb")
         assert not ls.exists()

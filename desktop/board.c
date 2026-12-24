@@ -93,17 +93,13 @@ static const char *center(const Key *k, bool label) {
 }
 
 void cancel_holds(void) {
-  cancel_pending_left();
   board.pointer_repeat = (Repeat){0};
   board.stick_repeat = (Repeat){0};
   board.select_target = board.pressed = -1;
   board.drag = board.remote_hold = NULL;
 }
 
-void leave_nav(void) {
-  cancel_left();
-  board.nav = board.jumping = false;
-}
+void leave_nav(void) { board.nav = board.jumping = false; }
 
 static void return_from_nav(void) {
   if (board.jumping) {

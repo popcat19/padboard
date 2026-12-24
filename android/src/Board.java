@@ -108,11 +108,10 @@ final class Board {
     final LeftStick leftStick = new LeftStick();
 
     static final class LeftStick {
-        private final Comb comb = new Comb(2, 2);
+        private final Comb comb = new Comb(true);
         private boolean displaced, blocked;
         boolean combing;
-        private static final int CONFIRM_MS = 20;
-        private long due;
+        int steps;
         String current = "";
 
         void toggle() {
@@ -123,7 +122,7 @@ final class Board {
         private void clearMotion() {
             blocked = displaced;
             comb.reset();
-            cancelPending();
+            steps = 0;
             current = "";
         }
 
@@ -133,49 +132,27 @@ final class Board {
             clearMotion();
         }
 
-        long deadline() { return due; }
-        void cancelPending() { due = 0; }
-
-        String tick(long time) {
-            if (due == 0 || time < due) return "";
-            cancelPending();
-            return direction();
-        }
-
-        private String direction() {
-            if (comb.vertical) return comb.teeth < 0 ? "up" : "down";
-            return comb.teeth < 0 ? "left" : "right";
-        }
-
-        String sample(float x, float y, long time) {
+        String sample(float x, float y) {
+            steps = 0;
             displaced = Math.hypot(x, y) >= 3000.0 / 32767;
             if (blocked) {
                 blocked = displaced;
                 return "";
             }
             if (!combing) return current = movement(current, x, y);
-            // Only a confirmed or consumed tooth gets the comb's rearm hysteresis.
-            int pending = due == 0 ? 0 : comb.teeth;
-            if (pending != 0) comb.teeth /= 2;
             int delta = comb.sample(x, y, 1, 1);
-            if (Math.abs(comb.teeth) < 2) {
-                cancelPending();
-                return delta == 0 ? "" : direction();
-            }
-            if (delta == 0) return "";
-            if (pending != comb.teeth) due = time + CONFIRM_MS;
-            return Math.abs(delta) == 2 ? direction() : "";
+            steps = Math.abs(delta);
+            if (steps == 0) return "";
+            if (comb.vertical) return delta < 0 ? "up" : "down";
+            return delta < 0 ? "left" : "right";
         }
     }
 
     static final class Comb {
-        private final int across, down;
+        private final boolean leftStick;
 
-        Comb() { this(5, 3); }
-        Comb(int across, int down) {
-            this.across = across;
-            this.down = down;
-        }
+        Comb() { this(false); }
+        private Comb(boolean leftStick) { this.leftStick = leftStick; }
 
         private int teeth;
         private boolean locked, vertical;
@@ -199,11 +176,12 @@ final class Board {
             }
             if (!locked) vertical = Math.abs(y) > Math.abs(x);
             float value = vertical ? y / height : x / width;
-            int count = vertical ? down : across;
+            int count = leftStick ? 2 : vertical ? 3 : 5;
+            if (leftStick && Math.abs(value) + 0.5 / 32767 < 0.5) return 0;
             if (value * teeth < 0) teeth = 0;
             int before = Math.abs(teeth), after = before;
             float travel = Math.abs(value);
-            while (after > 0 && travel < (float)after / count - 0.03f) after--;
+            while (!leftStick && after > 0 && travel < (float)after / count - 0.03f) after--;
             while (after < count && travel + 0.5 / 32767 >= (double)(after + 1) / count) after++;
             if (after > 0) locked = true;
             int sign = value < 0 ? -1 : 1;

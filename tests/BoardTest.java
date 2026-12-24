@@ -202,78 +202,60 @@ public final class BoardTest {
     private static void leftStick() {
         Board board = new Board();
         Board.LeftStick stick = board.leftStick;
-        expect(stick.sample(1, 0, 0), "right");
+        expect(stick.sample(1, 0), "right");
         stick.toggle();
-        expect(stick.sample(1, 0, 1), "");
-        expect(stick.sample(0, 0, 2), "");
-        expect(stick.sample(0.49f, 0, 3), "");
-        expect(stick.sample(0.5f, 0, 4), "right");
-        expect(stick.tick(99), "");
-        expect(stick.sample(0, 0, 99), "");
-        String move = stick.sample(1, 0, 100);
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0, 0), "");
+        String move = stick.sample(1, 0);
         expect(move, "right");
-        expect(board.apply(move), "");
-        if (board.selection != Layout.START + 1) throw new AssertionError("first step");
-        expect(stick.tick(119), "");
-        expect(board.apply(stick.tick(120)), "");
-        if (board.selection != Layout.START + 2) throw new AssertionError("second step");
-        expect(stick.tick(121), "");
-        expect(stick.sample(0.98f, 1, 122), "");
-        expect(stick.sample(1, 0, 123), "");
-        expect(stick.tick(143), "");
-        expect(stick.sample(0.96f, 1, 144), "");
-        expect(stick.sample(1, 0, 150), "");
-        expect(stick.sample(0.99f, 1, 169), "");
-        expect(stick.tick(170), "");
-        expect(stick.sample(1, 0, 171), "");
-        expect(stick.sample(1, 0, 185), "");
-        expect(stick.tick(190), "");
-        expect(stick.tick(191), "right");
-        expect(stick.sample(-1, 0, 200), "left");
-        expect(stick.sample(1, 0, 219), "right");
-        expect(stick.tick(220), "");
-        expect(stick.tick(239), "right");
-        expect(stick.sample(-1, 0, 240), "left");
-        expect(stick.sample(0, 0, 250), "");
-        expect(stick.tick(260), "");
+        if (stick.steps != 2) throw new AssertionError("horizontal count");
+        for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "");
+        if (board.selection != Layout.START + 2) throw new AssertionError("highlight comb");
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0.98f, 1), "");
+        expect(stick.sample(0.6f, 1), "");
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0.1f, 0), "");
+        expect(stick.sample(-0.01f, 1), "");
+        expect(stick.sample(1, 0), "");
+        if (stick.steps != 0) throw new AssertionError("partial rearm");
+        expect(stick.sample(-1, 0), "left");
+        if (stick.steps != 2) throw new AssertionError("direct reversal");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0.49f, 0), "");
+        expect(stick.sample(0.5f, 0), "right");
+        expect(stick.sample(0.2f, 0), "");
+        expect(stick.sample(0.5f, 0), "");
+        expect(stick.sample(1, 0), "right");
+        if (stick.steps != 1) throw new AssertionError("second step only");
+        board.apply("cycle");
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0.49f, 0), "");
+        expect(stick.sample(0.5f, 0), "right");
         board.jumpNav();
-        expect(stick.sample(0, -0.49f, 270), "");
-        expect(board.apply(stick.sample(0, -1, 280)), "cursorUp");
-        expect(board.apply(stick.tick(305)), "cursorUp");
-        expect(stick.sample(0, 1, 305), "down");
+        expect(stick.sample(1, 0), "");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0, -0.49f), "");
+        move = stick.sample(0, -1);
+        if (stick.steps != 2) throw new AssertionError("vertical count");
+        for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "cursorUp");
+        expect(stick.sample(0, -0.2f), "");
+        expect(stick.sample(0, -1), "");
+        expect(stick.sample(0, 1), "down");
         stick.toggle();
-        expect(stick.tick(325), "");
-        expect(stick.sample(0, 1, 326), "");
-        expect(stick.sample(0, 0, 327), "");
-        expect(stick.sample(0, 1, 328), "down");
-    }
-
-    private static void cancelConfirmation() {
-        for (String action : new String[]{"nav", "jump", "cycle", "hide", "release", "reset", "control"}) {
-            Board board = new Board();
-            Board.LeftStick stick = board.leftStick;
-            stick.toggle();
-            expect(stick.sample(1, 0, 100), "right");
-            if (stick.deadline() != 120) throw new AssertionError(action);
-            switch (action) {
-                case "jump": board.jumpNav(); break;
-                case "reset": stick.reset(); break;
-                case "control": stick.cancelPending(); break;
-                default: board.apply(action);
-            }
-            if (stick.deadline() != 0) throw new AssertionError(action);
-            expect(stick.tick(120), "");
-            if (stick.combing) {
-                expect(stick.sample(1, 0, 121), "");
-                expect(stick.tick(150), "");
-            } else expect(stick.sample(0.4f, 0, 121), "");
-        }
+        expect(stick.sample(0, 1), "");
+        expect(stick.sample(0, 0), "");
+        expect(stick.sample(0, 1), "down");
+        stick.toggle();
+        stick.reset();
+        expect(stick.sample(0.4f, 0), "");
+        if (stick.steps != 0 || stick.combing) throw new AssertionError("reset comb");
     }
 
     public static void main(String[] args) {
         start();
         leftStick();
-        cancelConfirmation();
         repeat();
         movement();
         triggers();
