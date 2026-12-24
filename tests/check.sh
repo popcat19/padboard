@@ -26,6 +26,7 @@ hidden
 ./padboard toggle
 ./padboard show
 [[ $(./padboard status) == shown ]]
+[[ -S $XDG_RUNTIME_DIR/padboard-test-stick.ls ]]
 [[ $(./padboard select) == g ]]
 ./padboard cycle
 [[ $(./padboard select) == space ]]
@@ -45,10 +46,30 @@ python3 tests/stick-test.py
 for action in space enter backspace cursorLeft cursorRight; do
 	[[ $(./padboard "$action") == "$action" ]]
 done
+./padboard lock-shift
+./padboard comb
+[[ ! -e $XDG_RUNTIME_DIR/padboard-test-stick.ls ]]
+./padboard jump-nav
 ./padboard toggle
 [[ ! -e $XDG_RUNTIME_DIR/padboard-test-stick.sock ]]
 hidden
+./padboard show
+[[ -S $XDG_RUNTIME_DIR/padboard-test-stick.ls ]]
+[[ $(./padboard select) == T ]]
+[[ $(./padboard select) == T ]]
+./padboard shift
+./padboard shift
+./padboard hide
+./padboard show
+[[ $(./padboard select) == T ]]
+[[ $(./padboard select) == t ]]
 ./padboard hide
 seq 8 | xargs -P4 -n1 bash -c './padboard toggle'
 hidden
+for record in '\001\004' '\001\004\001\000\000' '\002\004\001\000'; do
+	printf '%b' "$record" >"$XDG_RUNTIME_DIR/padboard-test.sock.state"
+	./padboard show
+	[[ $(./padboard select) == g ]]
+	./padboard hide
+done
 echo 'Headless dispatch, status and concurrent toggles passed'

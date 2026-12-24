@@ -25,22 +25,24 @@ static int sample(Comb *state, double x, double y, double horizontal,
   bool up_down =
       state->axis == VERTICAL || (state->axis == FREE && fabs(y) > fabs(x));
   double value = up_down ? y / vertical : x / horizontal;
-  // The stick can fall short of full scale at the physical rim. Keep the
-  // first LS step at half travel and reserve the outer 10% for the second.
-  int count = left ? 2 : up_down ? 3 : 5;
-  double rim = left ? .9 : 1.;
+  // Reserve the outer 10% for the second LS step on sticks with a short rim.
+  double travel = fabs(value);
+  double edge = travel + .5 / 32767;
   // LS keeps its high-water mark until center or a deliberate reversal.
-  if (left && fabs(value) + .5 / 32767 < .5)
+  if (left && edge < 1. / 3)
     return 0;
   if (value * state->teeth < 0)
     state->teeth = 0;
   int before = abs(state->teeth), after = before;
-  double travel = fabs(value);
-  while (!left && after > 0 && travel < (double)after / count - .03)
-    after--;
-  while (after < count &&
-         travel + .5 / 32767 >= fmin((double)(after + 1) / count, rim))
-    after++;
+  if (left)
+    after = edge >= .9 ? 2 : after > 0 ? after : 1;
+  else {
+    int count = up_down ? 3 : 5;
+    while (after > 0 && travel < (double)after / count - .03)
+      after--;
+    while (after < count && edge >= (double)(after + 1) / count)
+      after++;
+  }
   if (after)
     state->axis = up_down ? VERTICAL : HORIZONTAL;
   int sign = value < 0 ? -1 : 1;

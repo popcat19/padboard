@@ -247,8 +247,8 @@ static void navigation_test(void) {
   assert(!*left_stick("0 28000"));
   assert(!*left_stick("0 30000") && !caret_steps());
   assert(!*left_stick("0 0"));
-  assert(!*left_stick("16382 0"));
-  assert(!strcmp(left_stick("16383 0"), "right") && caret_steps() == 1);
+  assert(!*left_stick("10921 0"));
+  assert(!strcmp(left_stick("10922 0"), "right") && caret_steps() == 1);
   assert(!*left_stick("4000 0") && !*left_stick("17000 0"));
   assert(!*left_stick("16000 30000"));
   assert(!strcmp(left_stick("32767 0"), "right") && caret_steps() == 1);
@@ -261,7 +261,7 @@ static void navigation_test(void) {
   assert(!strcmp(left_stick("-32767 0"), "left") && caret_steps() == 2);
   assert(!*left_stick("0 0"));
   dispatch("jump-nav");
-  assert(!*left_stick("0 16382"));
+  assert(!*left_stick("0 10921"));
   assert(!strcmp(dispatch(left_stick("0 32767")), "cursorUp") &&
          caret_steps() == 2);
   assert(!*left_stick("0 4000") && !*left_stick("0 32767"));
@@ -408,10 +408,24 @@ int main(void) {
   dispatch("meta");
   stick("reset");
   assert(!board.mods);
+  board.selection = START + 1;
   dispatch("meta");
+  dispatch("ctrl");
+  stick("shift-down");
+  dispatch("jump-nav");
   dispatch("toggle");
-  assert(!board.mods && board.closed);
+  assert(board.closed && !board.nav && board.selection == START + 1);
+  assert(modifiers() == (META | CTRL) && board.locks == META);
   board.closed = false;
+  dispatch("release");
+  restore_board(~0u, SHIFT, SHIFT);
+  restore_board(START, 1u << 5, 0);
+  restore_board(START, SHIFT, META);
+  assert(board.selection == START + 1 && !board.mods && !board.locks);
+  restore_board(START, SHIFT | CTRL, SHIFT);
+  assert(board.selection == START && board.mods == (SHIFT | CTRL) &&
+         board.locks == SHIFT);
+  dispatch("release");
   assert(hit(1, 1, 816, 288) == -1);
   assert(hit(86, 20, 816, 288) == -1);
   assert(hit(0, 0, 816, 288) == -1);

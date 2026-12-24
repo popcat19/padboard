@@ -270,7 +270,11 @@ static void enter(void *data, struct wl_pointer *p, uint32_t serial,
       wl_surface_commit(cursor_surface);
     }
   }
-  motion(data, p, 0, x, y);
+  // Enter can be synthetic on reopen, even with the pointer held still.
+  pointer_x = x;
+  pointer_y = y;
+  board.hover = at(x, y);
+  board.dirty = true;
 }
 static void leave(void *data, struct wl_pointer *p, uint32_t serial,
                   struct wl_surface *s) {

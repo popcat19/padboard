@@ -110,7 +110,7 @@ final class Board {
     static final class LeftStick {
         private final Comb comb = new Comb(true);
         private boolean displaced, blocked;
-        boolean combing;
+        boolean combing = true;
         int steps;
         String current = "";
 
@@ -128,7 +128,11 @@ final class Board {
 
         void reset() {
             displaced = false;
-            combing = false;
+            open();
+        }
+
+        void open() {
+            combing = true;
             clearMotion();
         }
 
@@ -177,12 +181,15 @@ final class Board {
             if (!locked) vertical = Math.abs(y) > Math.abs(x);
             float value = vertical ? y / height : x / width;
             int count = leftStick ? 2 : vertical ? 3 : 5;
-            if (leftStick && Math.abs(value) + 0.5 / 32767 < 0.5) return 0;
+            float travel = Math.abs(value);
+            double firstLeftStickTooth = 1.0 / 3;
+            double toothTolerance = 0.5 / 32767;
+            if (leftStick && travel + toothTolerance < firstLeftStickTooth) return 0;
             if (value * teeth < 0) teeth = 0;
             int before = Math.abs(teeth), after = before;
-            float travel = Math.abs(value);
             while (!leftStick && after > 0 && travel < (float)after / count - 0.03f) after--;
-            while (after < count && travel + 0.5 / 32767 >= (double)(after + 1) / count) after++;
+            while (after < count && travel + toothTolerance >=
+                    (leftStick && after == 0 ? firstLeftStickTooth : (double)(after + 1) / count)) after++;
             if (after > 0) locked = true;
             int sign = value < 0 ? -1 : 1;
             teeth = sign * after;
@@ -212,13 +219,25 @@ final class Board {
     int modifiers() { return mods | (left.held() ? SHIFT : 0); }
     long flickStarted;
 
-    void release() {
-        mods = locks = outputMods = 0;
+    void open() {
+        saved = Layout.SPACE_INDEX;
+        leftStick.open();
+    }
+
+    void close() {
+        outputMods = 0;
         left.button = left.axis = right.button = right.axis = false;
-        leftStick.reset();
-        if (returnKey >= 0) jumpNav();
+        leftStick.clearMotion();
+        if (returnKey >= 0) selection = returnKey;
+        returnKey = -1;
         caps = nav = false;
         cancelStick();
+    }
+
+    void release() {
+        close();
+        mods = locks = 0;
+        leftStick.reset();
     }
 
     void cancelStick() {
@@ -379,13 +398,12 @@ final class Board {
             return "";
         }
         Key key = Layout.KEYS[selection];
-        if (!key.values[0].equals("nav")) {
-            nav = false;
-            returnKey = -1;
-        }
+        boolean onNavKey = key.values[0].equals("nav");
+        if (!onNavKey) nav = false;
         int direction = direction(action);
         if (direction >= 0) {
             if (!nav) {
+                if (!onNavKey) returnKey = -1;
                 selection = key.neighbors[direction];
                 return "";
             }
@@ -397,13 +415,17 @@ final class Board {
                 break;
             }
         }
+        if (action.equals("hide")) {
+            close();
+            return "hide";
+        }
+        if (!onNavKey) returnKey = -1;
         if (modifier(action) != 0) {
             changeModifier(modifier(action), longPress);
             return "";
         }
         switch (action) {
             case "": return "";
-            case "hide": release(); return "hide";
             case "caps": caps = !caps; return "";
             case "nav":
                 if (returnKey >= 0) jumpNav();

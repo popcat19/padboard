@@ -44,6 +44,7 @@ const char *dispatch(const char *action);
 const char *activate(const char *action, bool long_press);
 void cancel_holds(void);
 void release_modifiers(void);
+void restore_board(unsigned key, unsigned mods, unsigned locks);
 void close_overlay(void);
 const char *flick(double x, double y);
 const char *stick(const char *packet);

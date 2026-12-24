@@ -24,7 +24,8 @@ public final class Padboard extends InputMethodService implements InputManager.I
     private int held;
     private int modifierButton = -1;
     private String buttonModifier;
-    private int controllerId = -1;
+    // Keep device ownership across view hides so a hidden disconnect still releases sticky modifiers.
+    private int controllerId = -1, lastControllerId = -1;
     private Keyboard keyboard;
     private static final int DPAD = -1, MOVE = -2, FLICK = -3;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -34,7 +35,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
     private final Board.Start start = new Board.Start();
     private final Runnable singleStart = () -> finishStart(SystemClock.uptimeMillis());
     private boolean flickRepeated;
-    private Board board = new Board();
+    private final Board board = new Board();
     private final SparseBooleanArray consumed = new SparseBooleanArray();
 
     @Override public void onCreate() {
@@ -45,11 +46,11 @@ public final class Padboard extends InputMethodService implements InputManager.I
     @Override public void onInputDeviceAdded(int id) {}
     @Override public void onInputDeviceChanged(int id) {}
     @Override public void onInputDeviceRemoved(int id) {
-        if (id == controllerId) clearInput();
+        if (id == lastControllerId) releaseInput();
     }
 
     @Override public void onDestroy() {
-        clearInput();
+        releaseInput();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
         super.onDestroy();
     }
@@ -64,27 +65,27 @@ public final class Padboard extends InputMethodService implements InputManager.I
     @Override public boolean onEvaluateInputViewShown() { return true; }
 
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
-        clearInput();
+        if (restarting) clearInput();
+        else releaseInput();
         super.onStartInput(info, restarting);
     }
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         clearInput();
         super.onStartInputView(info, restarting);
-        board = new Board();
-        if (keyboard != null) {
-            keyboard.refreshPalette();
-            keyboard.reset();
-        }
+        board.open();
+        syncModifiers(getCurrentInputConnection(), board.modifiers());
+        if (keyboard != null) keyboard.refreshPalette();
     }
 
     @Override public void onFinishInputView(boolean finishingInput) {
-        clearInput();
+        if (finishingInput) releaseInput();
+        else clearInput();
         super.onFinishInputView(finishingInput);
     }
 
     @Override public void onFinishInput() {
-        clearInput();
+        releaseInput();
         super.onFinishInput();
     }
 
@@ -94,13 +95,23 @@ public final class Padboard extends InputMethodService implements InputManager.I
     }
 
     @Override public void onUnbindInput() {
-        clearInput();
+        releaseInput();
         super.onUnbindInput();
     }
 
-    private void clearInput() {
-        if (keyboard != null) keyboard.reset();
+    private void releaseInput() {
         board.release();
+        lastControllerId = -1;
+        clearPhysicalInput();
+    }
+
+    private void clearInput() {
+        board.close();
+        clearPhysicalInput();
+    }
+
+    private void clearPhysicalInput() {
+        if (keyboard != null) keyboard.reset();
         syncModifiers(heldEditor, 0);
         controllerId = modifierButton = -1;
         buttonModifier = null;
@@ -136,7 +147,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
 
     void runAction(String action, boolean longPress) {
         InputConnection editor = getCurrentInputConnection();
-        if (heldEditor != null && heldEditor != editor) clearInput();
+        if (heldEditor != null && heldEditor != editor) releaseInput();
         String output = board.apply(action, longPress);
         if (keyboard != null) keyboard.invalidate();
         if ("hide".equals(output)) {
@@ -145,7 +156,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
             return;
         }
         if (editor == null) {
-            clearInput();
+            releaseInput();
             return;
         }
         try {
@@ -383,16 +394,20 @@ public final class Padboard extends InputMethodService implements InputManager.I
         return index < 0 ? event.getAxisValue(axis) : event.getHistoricalAxisValue(axis, index);
     }
 
+    private void useController(int id) {
+        if (lastControllerId != -1 && lastControllerId != id) releaseInput();
+        controllerId = lastControllerId = id;
+    }
+
     @Override public boolean onGenericMotionEvent(MotionEvent event) {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK))
             return super.onGenericMotionEvent(event);
         if (event.getAction() == MotionEvent.ACTION_CANCEL && event.getDeviceId() == controllerId) {
-            clearInput();
+            releaseInput();
             return true;
         }
         if (!isInputViewShown() || event.getAction() != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event);
-        if (controllerId != -1 && controllerId != event.getDeviceId()) clearInput();
-        controllerId = event.getDeviceId();
+        useController(event.getDeviceId());
         for (int i = 0; i < event.getHistorySize(); i++) {
             sample(event, i);
             if (controllerId != event.getDeviceId()) return true;
@@ -434,8 +449,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
             return super.onKeyDown(code, event);
         }
         if (event.getRepeatCount() != 0) return true;
-        if (controllerId != -1 && controllerId != event.getDeviceId()) clearInput();
-        controllerId = event.getDeviceId();
+        useController(event.getDeviceId());
         if (consumed.get(code)) return true;
         consumed.put(code, true);
         if (code == KeyEvent.KEYCODE_BUTTON_START || code == KeyEvent.KEYCODE_BUTTON_SELECT) {

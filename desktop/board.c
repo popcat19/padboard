@@ -118,6 +118,15 @@ void release_modifiers(void) {
   board.dirty = true;
 }
 
+void restore_board(unsigned key, unsigned mods, unsigned locks) {
+  if (key >= COUNT(keys) || (mods & ~(SHIFT | CTRL | ALT | META)) ||
+      (locks & ~mods))
+    return;
+  board.selection = key;
+  board.mods = mods;
+  board.locks = locks;
+}
+
 static void change_modifier(unsigned mod, bool lock) {
   if ((board.locks & mod) || ((board.mods & mod) && !lock)) {
     board.mods &= ~mod;
@@ -196,7 +205,12 @@ const char *activate(const char *action, bool long_press) {
   if (mod)
     change_modifier(mod, long_press);
   else if (!strcmp(action, "hide") || !strcmp(action, "toggle")) {
-    release_modifiers();
+    return_from_nav();
+    board.nav = board.shift_held = false;
+    board.output_mods = 0;
+    set_combing(false);
+    cancel_stick();
+    cancel_holds();
     board.closed = true;
   } else if (!strcmp(action, "caps"))
     board.caps = !board.caps;

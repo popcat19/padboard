@@ -12,12 +12,14 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
 static struct sockaddr_un address = {.sun_family = AF_UNIX},
                           analog = {.sun_family = AF_UNIX},
                           left = {.sun_family = AF_UNIX};
+static char state_path[sizeof(address.sun_path) + 6];
 static bool headless;
 static volatile sig_atomic_t stopping;
 static void stop(int sig) { stopping = 1; }
@@ -47,6 +49,32 @@ static void cleanup(void) {
     listener = -1;
   }
 }
+static void restore(void) {
+  int fd = open(state_path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  if (fd < 0)
+    return;
+  struct stat st;
+  unsigned char state[5];
+  if (!fstat(fd, &st) && S_ISREG(st.st_mode) &&
+      read(fd, state, sizeof(state)) == 4 && state[0] == 1)
+    restore_board(state[1], state[2], state[3]);
+  close(fd);
+}
+static void retire(bool save) {
+  if (listener >= 0 && save) {
+    char temp[sizeof(state_path) + 8];
+    snprintf(temp, sizeof(temp), "%s.XXXXXX", state_path);
+    int fd = mkstemp(temp);
+    if (fd >= 0) {
+      int key = board.jumping ? board.previous_key : board.selection;
+      unsigned char state[] = {1, key, board.mods, board.locks};
+      bool ok = write(fd, state, sizeof(state)) == sizeof(state);
+      if (close(fd) < 0 || !ok || rename(temp, state_path) < 0)
+        unlink(temp);
+    }
+  }
+  cleanup();
+}
 static int bind_local(struct sockaddr_un *path, int type) {
   int fd = socket(AF_UNIX, type, 0);
   if (fd < 0)
@@ -61,7 +89,7 @@ static int bind_local(struct sockaddr_un *path, int type) {
 static bool emit(const char *output) {
   // Socket lifetime is the capture signal. Closing it restores mouse routing
   // even when the overlay exits without a final controller event.
-  if (!board.combing)
+  if (!board.combing || board.closed)
     drop_comb();
   else if (comb_fd < 0 && (comb_fd = bind_local(&left, SOCK_DGRAM)) < 0)
     return false;
@@ -86,7 +114,7 @@ static bool handle(int client) {
   if (!emit(output))
     return false;
   if (board.closed)
-    cleanup();
+    retire(true);
   const char *reply = headless && *output ? output : "ok";
   send(client, reply, strlen(reply), MSG_NOSIGNAL);
   return true;
@@ -116,6 +144,8 @@ static int serve(int ready_fd) {
     if (dup2(null, i) < 0)
       return 2;
   close(null);
+  restore();
+  set_combing(true);
   if (!headless)
     refresh_palette();
   int wayland = headless ? -1 : open_overlay();
@@ -127,7 +157,7 @@ static int serve(int ready_fd) {
   sigaction(SIGHUP, &sa, NULL);
   sigaction(SIGINT, &sa, NULL);
   receiver = bind_local(&analog, SOCK_DGRAM);
-  if (receiver < 0 || write(ready_fd, "1", 1) != 1)
+  if (receiver < 0 || !emit("") || write(ready_fd, "1", 1) != 1)
     return 2;
   close(ready_fd);
   struct pollfd fds[] = {{listener, POLLIN, 0},
@@ -211,7 +241,7 @@ static int start(int lock) {
     int result = serve(sync[1]);
     if (!headless)
       close_overlay();
-    cleanup();
+    retire(result == 0);
     _exit(result);
   }
   close(listener);
@@ -219,9 +249,13 @@ static int start(int lock) {
   struct pollfd p = {sync[0], POLLIN, 0};
   char ack;
   if (poll(&p, 1, 5000) <= 0 || read(sync[0], &ack, 1) != 1) {
-    kill(pid, SIGTERM);
+    // Reap under the lock so the failed child cannot unlink a retry.
+    kill(pid, SIGKILL);
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {
+    }
     unlink(address.sun_path);
     unlink(analog.sun_path);
+    unlink(left.sun_path);
     fputs("padboard: overlay startup failed; check Wayland, layer-shell, "
           "virtual-keyboard and XKB config\n",
           stderr);
@@ -267,6 +301,7 @@ int main(int argc, char **argv) {
            suffix);
   snprintf(address.sun_path, sizeof(address.sun_path), "%s/padboard-%s.sock",
            dir, suffix);
+  snprintf(state_path, sizeof(state_path), "%s.state", address.sun_path);
   char path[sizeof(address.sun_path) + 6];
   snprintf(path, sizeof(path), "%s.lock", address.sun_path);
   int lock = open(path, O_CREAT | O_RDWR | O_NOFOLLOW, 0600);

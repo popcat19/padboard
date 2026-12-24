@@ -202,10 +202,7 @@ public final class BoardTest {
     private static void leftStick() {
         Board board = new Board();
         Board.LeftStick stick = board.leftStick;
-        expect(stick.sample(1, 0), "right");
-        stick.toggle();
-        expect(stick.sample(1, 0), "");
-        expect(stick.sample(0, 0), "");
+        if (!stick.combing) throw new AssertionError("default comb");
         String move = stick.sample(1, 0);
         expect(move, "right");
         if (stick.steps != 2) throw new AssertionError("horizontal count");
@@ -222,23 +219,27 @@ public final class BoardTest {
         expect(stick.sample(-1, 0), "left");
         if (stick.steps != 2) throw new AssertionError("direct reversal");
         expect(stick.sample(0, 0), "");
-        expect(stick.sample(0.49f, 0), "");
-        expect(stick.sample(0.5f, 0), "right");
+        expect(stick.sample(10921 / 32767f, 0), "");
+        expect(stick.sample(10922 / 32767f, 0), "right");
+        if (stick.steps != 1) throw new AssertionError("first tooth at one third");
         expect(stick.sample(0.2f, 0), "");
-        expect(stick.sample(0.5f, 0), "");
+        expect(stick.sample(10922 / 32767f, 0), "");
+        expect(stick.sample(32766 / 32767f, 0), "");
         expect(stick.sample(1, 0), "right");
         if (stick.steps != 1) throw new AssertionError("second step only");
         board.apply("cycle");
         expect(stick.sample(1, 0), "");
         expect(stick.sample(0, 0), "");
-        expect(stick.sample(0.49f, 0), "");
-        expect(stick.sample(0.5f, 0), "right");
+        expect(stick.sample(0.32f, 0), "");
+        expect(stick.sample(1f / 3, 0), "right");
         board.jumpNav();
         expect(stick.sample(1, 0), "");
         expect(stick.sample(0, 0), "");
-        expect(stick.sample(0, -0.49f), "");
+        expect(stick.sample(0, -0.32f), "");
+        expect(stick.sample(0, -1f / 3), "up");
+        if (stick.steps != 1) throw new AssertionError("vertical first tooth");
         move = stick.sample(0, -1);
-        if (stick.steps != 2) throw new AssertionError("vertical count");
+        if (stick.steps != 1) throw new AssertionError("vertical second tooth");
         for (int i = 0; i < stick.steps; i++) expect(board.apply(move), "cursorUp");
         expect(stick.sample(0, -0.2f), "");
         expect(stick.sample(0, -1), "");
@@ -249,12 +250,73 @@ public final class BoardTest {
         expect(stick.sample(0, 1), "down");
         stick.toggle();
         stick.reset();
-        expect(stick.sample(0.4f, 0), "");
-        if (stick.steps != 0 || stick.combing) throw new AssertionError("reset comb");
+        expect(stick.sample(0.4f, 0), "right");
+        if (stick.steps != 1 || !stick.combing) throw new AssertionError("reset comb");
+    }
+
+    private static void reopen() {
+        Board board = new Board();
+        board.selection = 4;
+        board.saved = 7;
+        board.apply("ctrl", true);
+        expect(board.apply("backspace"), "backspace");
+        board.apply("alt");
+        board.apply("caps");
+        board.jumpNav();
+        board.trigger(true, true, 1);
+        board.trigger(true, false, 1);
+        expect(board.trigger(false, true, 1), "rawEnter");
+        board.trigger(false, false, 1);
+        expect(board.stick(1, 0), "");
+        if (board.preview == 0) throw new AssertionError("no pending flick");
+        board.leftStick.toggle();
+        expect(board.leftStick.sample(1, 0), "right");
+        expect(board.apply("hide"), "hide");
+        board.close();
+        board.open();
+        if (board.selection != 4 || board.saved != Layout.SPACE_INDEX || board.nav || board.caps)
+            throw new AssertionError("reopened highlight or mode");
+        if (board.modifiers() != (Board.CTRL | Board.ALT) || board.locks != Board.CTRL
+                || board.outputMods != 0 || board.enterHeld() || board.preview != 0)
+            throw new AssertionError("reopened modifiers or held gesture");
+        expect(board.stick(1, 0), "");
+        expect(board.stick(0, 0), "");
+        expect(board.leftStick.sample(1, 0), "");
+        expect(board.leftStick.sample(0, 0), "");
+        expect(board.leftStick.sample(1f / 3, 0), "right");
+        if (!board.leftStick.combing || board.leftStick.steps != 1)
+            throw new AssertionError("reopen did not restore comb with neutral rearm");
+        expect(board.apply("space"), "space");
+        if (board.outputMods != (Board.CTRL | Board.ALT) || board.mods != Board.CTRL)
+            throw new AssertionError("reopened latch not consumed once or lock lost");
+        board.jumpNav();
+        board.jumpNav();
+        if (board.selection != 4 || board.nav) throw new AssertionError("stale Start return");
+
+        board.selection = Layout.NAV_INDEX;
+        board.apply("select");
+        board.close();
+        board.open();
+        if (board.selection != Layout.NAV_INDEX || board.nav)
+            throw new AssertionError("nav highlight should survive without nav mode");
+        board.selection = 2;
+        board.apply("shift");
+        board.jumpNav();
+        board.selection = Layout.SPACE_INDEX - 2;
+        expect(board.apply("flick-se"), "hide");
+        board.open();
+        if (board.selection != 2 || board.modifiers() != (Board.CTRL | Board.SHIFT))
+            throw new AssertionError("touch hide overwrote the pre-Start highlight or modifiers");
+        board.jumpNav();
+        board.release();
+        board.open();
+        if (board.selection != 2 || board.modifiers() != 0 || board.locks != 0)
+            throw new AssertionError("hard release should retain only highlight");
     }
 
     public static void main(String[] args) {
         start();
+        reopen();
         leftStick();
         repeat();
         movement();
@@ -390,7 +452,8 @@ public final class BoardTest {
         if (board.mods != 0 || board.locks != 0 || board.outputMods != 0) throw new AssertionError("release");
         board.apply("meta");
         board.apply("hide");
-        if (board.mods != 0 || board.locks != 0) throw new AssertionError("hide");
+        if (board.mods != Board.META || board.locks != Board.META) throw new AssertionError("hide lost lock");
+        board.apply("release");
         expect(board.apply("flick-ne"), "1");
         expect(board.apply("flick-sw"), "!");
         board.apply("shift");

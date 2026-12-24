@@ -56,10 +56,16 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     run("comb")
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as left:
         left.connect(str(ls))
-        for sample in (b"32766 0", b"6000 0", b"32766 0"):
+        for sample, expected in [
+            (b"10921 0", "g"),
+            (b"10922 0", "h"),
+            (b"32766 0", "j"),
+            (b"6000 0", "j"),
+            (b"32766 0", "j"),
+        ]:
             left.send(sample)
             run("status")
-            assert run("select") == "j"
+            assert run("select") == expected
         run("jump-nav")
         assert run("left") == "cursorLeft"
         run("jump-nav")
@@ -101,3 +107,15 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     else:
         raise AssertionError("Esc southeast did not hide the keyboard")
     run("show")
+    assert ls.is_socket()
+    assert run("select") == "escape"
+    for action in ("cycle", "up", "right", "up"):
+        run(action)
+    assert run("select") == "g"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as again:
+        again.connect(str(ls.with_suffix(".sock")))
+        again.send(b"shift-down")
+        assert run("select") == "G"
+        run("hide")
+        run("show")
+        assert run("select") == "g"

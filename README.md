@@ -36,13 +36,13 @@ The executable needs a Wayland session with layer-shell and virtual-keyboard sup
 
 With the desktop Kanata profile, double-tap Start within 200 ms to open or close Padboard. A single tap while hidden does nothing. While open, tap Start to jump to Nav and steer the caret with the D-pad. Tap again to restore the previous highlight and mode. The single tap waits for the double-tap window.
 
-Tap Select once to switch the left stick between pointer and D-pad. In D-pad mode, tilt halfway for one step or reach 90% travel for two. Both steps are immediate. Each fires once per direction. Return to center to rearm or change axis. Crossing directly into the opposite direction works too. Nav sends arrow keys instead of moving the highlight. Double-tapping Select within 300 ms switches controller mouse mode.
+Padboard opens with left-stick D-pad mode on. Tap Select once to switch between pointer and D-pad. In D-pad mode, tilt one-third of the way for one step or reach 90% travel for two. Both steps are immediate. Each fires once per direction. Return to center to rearm or change axis. Crossing directly into the opposite direction works too. Nav sends arrow keys instead of moving the highlight. Double-tapping Select within 300 ms switches controller mouse mode.
 
 R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right stick flicks. These mappings live outside this repo. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. Release to send it from the original key. A short tap sends the center.
 
 | Action | Behavior |
 | --- | --- |
-| `show`, `toggle`, `hide` | Start a detached overlay on demand or close it. Hide is idempotent. |
+| `show`, `toggle`, `hide` | Start or close the overlay. Reopening restores the highlight and latched or locked modifiers. Hide is idempotent. |
 | `jump-nav` | Jump to Nav with caret arrows active, or return to the previous highlight and mode. |
 | `comb` | Toggle two-step left-stick capture while visible. |
 | `cycle` | Swap the active highlight and parked highlight without typing. |
@@ -52,7 +52,7 @@ R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right st
 | `shift`, `ctrl`, `alt` | Latch for one output. Repeat to cancel. |
 | `meta` | Toggle a persistent left Super hold. |
 | `lock-shift`, `lock-ctrl`, `lock-alt` | Lock until the same modifier is tapped again. |
-| `release` | Release all modifiers and cancel the pending stick gesture without hiding. |
+| `release` | Clear modifiers and stop stick capture and repeats without hiding. |
 | `caps`, `nav` | Toggle caps or D-pad cursor navigation. |
 | `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
 
@@ -95,7 +95,7 @@ Output: `build/padboard-debug.apk`, package `wine.dawn.padboard`, minimum Androi
 
 Tap for center, swipe toward a printed alternate and release, or hold either to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the top right for Shift or bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
 
-Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace. Tap Start for Nav and return. Double-tap within 200 ms to hide or show the IME. Android must deliver the taps to the IME, which some apps prevent while hidden. Tap Select to switch the left stick between normal repeating movement and immediate two-step combing. Center the stick to rearm. Partial returns do not repeat steps. Right stick previews, then repeats on hold or commits on quick release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
+Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace. Tap Start for Nav and return. Double-tap within 200 ms to hide or show the IME. Android must deliver the taps to the IME, which some apps prevent while hidden. The left stick defaults to combing on every open, with its first step at one-third travel. Tap Select to switch to normal repeating movement. Center the stick to rearm. Partial returns do not repeat steps. Reopening restores the highlighted key and latched or locked modifiers. Switching text fields or apps keeps the key and clears modifiers. Right stick previews, then repeats on hold or commits on quick release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
 
 ## Checks
 
