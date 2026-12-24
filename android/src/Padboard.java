@@ -99,6 +99,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
     }
 
     private void clearInput() {
+        cancelConfirmation();
         if (keyboard != null) keyboard.reset();
         board.release();
         syncModifiers(heldEditor, 0);
@@ -286,12 +287,18 @@ public final class Padboard extends InputMethodService implements InputManager.I
     }
 
     void beginTouch() {
+        cancelConfirmation();
         cancelStart();
         cancelRepeat();
         board.cancelStick();
     }
 
     private void beginControllerAction() {
+        cancelConfirmation();
+        takeControl();
+    }
+
+    private void takeControl() {
         if (keyboard != null) keyboard.reset();
         cancelRepeat();
     }
@@ -314,6 +321,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
     private void dpad(String action, boolean fromHat, boolean down, long time) {
         String next = dpad.update(action, fromHat, down);
         if (next.equals(direction)) return;
+        cancelConfirmation();
         direction = next;
         if (next.isEmpty()) stop(DPAD);
         else press(DPAD, next, time);
@@ -330,6 +338,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
             beginControllerAction();
             moveCaret(action, board.steps);
         } else if (board.preview != previous) {
+            cancelConfirmation();
             if (board.preview == 0) {
                 stop(FLICK);
                 if (!flickRepeated) runAction(action, time - board.flickStarted >= Board.LOCK);
@@ -346,15 +355,41 @@ public final class Padboard extends InputMethodService implements InputManager.I
     }
 
     private void trigger(boolean left, boolean digital, float value, long time) {
+        boolean heldEnter = board.enterHeld();
         String action = board.trigger(left, digital, value);
+        if (action != null || heldEnter != board.enterHeld()) cancelConfirmation();
         if (left) {
             if (action != null) runAction(action);
         } else if (action != null) press(KeyEvent.KEYCODE_BUTTON_R2, action, time);
         else if (!board.enterHeld()) stop(KeyEvent.KEYCODE_BUTTON_R2);
     }
 
+    private final Runnable confirm = () -> {
+        if (!isInputViewShown()) cancelConfirmation();
+        else confirmAt(SystemClock.uptimeMillis());
+    };
+
+    private void cancelConfirmation() {
+        handler.removeCallbacks(confirm);
+        board.leftStick.cancelPending();
+    }
+
+    private void confirmAt(long time) {
+        String action = board.leftStick.tick(time);
+        if (!action.isEmpty()) combStep(action);
+    }
+
+    private void combStep(String action) {
+        takeControl();
+        if (board.preview != 0) board.cancelStick();
+        runAction(action);
+    }
+
     private void sample(MotionEvent event, int index) {
         long time = index < 0 ? event.getEventTime() : event.getHistoricalEventTime(index);
+        // Replay deadlines in event time before applying each batched state change.
+        confirmAt(time);
+        if (controllerId != event.getDeviceId()) return;
         trigger(true, false, Math.max(axis(event, MotionEvent.AXIS_LTRIGGER, index),
                 axis(event, MotionEvent.AXIS_BRAKE, index)), time);
         trigger(false, false, Math.max(axis(event, MotionEvent.AXIS_RTRIGGER, index),
@@ -368,11 +403,9 @@ public final class Padboard extends InputMethodService implements InputManager.I
         Board.LeftStick leftStick = board.leftStick;
         String previous = leftStick.current;
         String next = leftStick.sample(axis(event, MotionEvent.AXIS_X, index),
-                axis(event, MotionEvent.AXIS_Y, index));
-        if (leftStick.steps > 0) {
-            beginControllerAction();
-            if (board.preview != 0) board.cancelStick();
-            for (int i = 0; i < leftStick.steps; i++) runAction(next);
+                axis(event, MotionEvent.AXIS_Y, index), time);
+        if (leftStick.combing) {
+            if (!next.isEmpty()) combStep(next);
         } else if (!next.equals(previous)) {
             if (next.isEmpty()) stop(MOVE);
             else press(MOVE, next, time);
@@ -398,6 +431,9 @@ public final class Padboard extends InputMethodService implements InputManager.I
             if (controllerId != event.getDeviceId()) return true;
         }
         sample(event, -1);
+        handler.removeCallbacks(confirm);
+        long due = board.leftStick.deadline();
+        if (due != 0) handler.postAtTime(confirm, due);
         return true;
     }
 
@@ -437,6 +473,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
         if (controllerId != -1 && controllerId != event.getDeviceId()) clearInput();
         controllerId = event.getDeviceId();
         if (consumed.get(code)) return true;
+        cancelConfirmation();
         consumed.put(code, true);
         if (code == KeyEvent.KEYCODE_BUTTON_START || code == KeyEvent.KEYCODE_BUTTON_SELECT) {
             beginControllerAction();
@@ -463,6 +500,7 @@ public final class Padboard extends InputMethodService implements InputManager.I
 
     @Override public boolean onKeyUp(int code, KeyEvent event) {
         if (controllerId != event.getDeviceId() || !consumed.get(code)) return super.onKeyUp(code, event);
+        cancelConfirmation();
         consumed.delete(code);
         if (code == KeyEvent.KEYCODE_BUTTON_START) {
             if (event.isCanceled()) cancelStart();

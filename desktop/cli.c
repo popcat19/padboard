@@ -80,6 +80,9 @@ static bool handle(int client) {
     send(client, "busy", 4, MSG_NOSIGNAL);
     return true;
   }
+  if (strcmp(request.action, "status") && strcmp(request.action, "show") &&
+      valid(request.action))
+    cancel_pending_left();
   const char *output = dispatch(request.action);
   if (!output)
     return true;
@@ -97,7 +100,8 @@ static bool read_stick(int fd) {
   if (length <= 0 || length >= (ssize_t)sizeof(packet) ||
       memchr(packet, 0, length))
     return true;
-  const char *action = fd == comb_fd ? left_stick(packet) : stick(packet);
+  const char *action =
+      fd == comb_fd ? left_stick(packet, now_ms()) : stick(packet);
   int count = caret_steps();
   if (!count)
     return emit(action);
@@ -138,7 +142,11 @@ static int serve(int ready_fd) {
   clock_gettime(CLOCK_MONOTONIC, &last);
   while (!board.closed && !stopping) {
     int timeout = stick_timeout();
-    int repeat = repeat_timeout(now_ms());
+    int64_t now = now_ms();
+    int confirm = left_timeout(now);
+    if (confirm >= 0 && (timeout < 0 || confirm < timeout))
+      timeout = confirm;
+    int repeat = repeat_timeout(now);
     if (repeat >= 0 && (timeout < 0 || repeat < timeout))
       timeout = repeat;
     if (!headless && (timeout < 0 || timeout > 1000))
@@ -186,6 +194,12 @@ static int serve(int ready_fd) {
     }
     // Process release and cancellation events before servicing a due repeat.
     int64_t time = now_ms();
+    if (!board.closed && left_timeout(time) == 0) {
+      // Give queued retreats priority over a confirmation after a busy frame.
+      struct pollfd ls = {comb_fd, POLLIN, 0};
+      if (poll(&ls, 1, 0) == 0 && !emit(dispatch(confirm_left(time))))
+        return 2;
+    }
     if (!board.closed && repeat_timeout(time) == 0 && !emit(repeat_due(time)))
       return 2;
   }

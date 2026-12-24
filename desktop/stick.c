@@ -9,6 +9,7 @@
 
 static Comb stick_comb, left_comb;
 static bool left_blocked, left_displaced;
+static int64_t left_due;
 static int steps;
 static bool blocked, displaced;
 static long peak;
@@ -139,9 +140,12 @@ static bool coordinates(const char *packet, long *x, long *y) {
 }
 
 void cancel_left(void) {
+  left_due = 0;
   left_blocked = left_displaced;
   left_comb = (Comb){0};
 }
+
+void cancel_pending_left(void) { left_due = 0; }
 
 void set_combing(bool enabled) {
   left_displaced = false;
@@ -149,7 +153,24 @@ void set_combing(bool enabled) {
   board.combing = enabled;
 }
 
-const char *left_stick(const char *packet) {
+static const char *left_direction(void) {
+  if (left_comb.axis == VERTICAL)
+    return left_comb.teeth < 0 ? "up" : "down";
+  return left_comb.teeth < 0 ? "left" : "right";
+}
+
+int left_timeout(int64_t time) {
+  return !left_due ? -1 : time >= left_due ? 0 : (int)(left_due - time);
+}
+
+const char *confirm_left(int64_t time) {
+  if (left_timeout(time) != 0)
+    return "";
+  left_due = 0;
+  return left_direction();
+}
+
+const char *left_stick(const char *packet, int64_t time) {
   steps = 0;
   long x, y;
   if (!board.combing || !coordinates(packet, &x, &y))
@@ -159,20 +180,30 @@ const char *left_stick(const char *packet) {
     left_blocked = left_displaced;
     return "";
   }
+  // Recheck an unconfirmed tooth without the usual rearm hysteresis.
+  int pending = left_due ? left_comb.teeth : 0;
+  if (pending)
+    left_comb.teeth /= 2;
   int delta = sample(&left_comb, x, -y, 32767, 32767, true);
-  if (!delta)
+  if (abs(left_comb.teeth) < 2)
+    left_due = 0;
+  if (!delta || pending == left_comb.teeth)
     return "";
   cancel_stick();
   cancel_holds();
-  steps = abs(delta);
-  if (left_comb.axis == VERTICAL)
-    return delta < 0 ? "up" : "down";
-  return delta < 0 ? "left" : "right";
+  if (abs(left_comb.teeth) == 2) {
+    left_due = time + 20;
+    if (abs(delta) == 1)
+      return "";
+  }
+  steps = 1;
+  return left_direction();
 }
 
 const char *stick(const char *packet) {
   steps = 0;
   if (!strcmp(packet, "shift-down") || !strcmp(packet, "shift-up")) {
+    cancel_pending_left();
     board.shift_held = !strcmp(packet, "shift-down");
     board.dirty = true;
     return "";

@@ -111,7 +111,8 @@ final class Board {
         private final Comb comb = new Comb(2, 2);
         private boolean displaced, blocked;
         boolean combing;
-        int steps;
+        private static final int CONFIRM_MS = 20;
+        private long due;
         String current = "";
 
         void toggle() {
@@ -122,7 +123,7 @@ final class Board {
         private void clearMotion() {
             blocked = displaced;
             comb.reset();
-            steps = 0;
+            cancelPending();
             current = "";
         }
 
@@ -132,19 +133,38 @@ final class Board {
             clearMotion();
         }
 
-        String sample(float x, float y) {
-            steps = 0;
+        long deadline() { return due; }
+        void cancelPending() { due = 0; }
+
+        String tick(long time) {
+            if (due == 0 || time < due) return "";
+            cancelPending();
+            return direction();
+        }
+
+        private String direction() {
+            if (comb.vertical) return comb.teeth < 0 ? "up" : "down";
+            return comb.teeth < 0 ? "left" : "right";
+        }
+
+        String sample(float x, float y, long time) {
             displaced = Math.hypot(x, y) >= 3000.0 / 32767;
             if (blocked) {
                 blocked = displaced;
                 return "";
             }
             if (!combing) return current = movement(current, x, y);
+            // Only a confirmed or consumed tooth gets the comb's rearm hysteresis.
+            int pending = due == 0 ? 0 : comb.teeth;
+            if (pending != 0) comb.teeth /= 2;
             int delta = comb.sample(x, y, 1, 1);
-            steps = Math.abs(delta);
-            if (steps == 0) return "";
-            if (comb.vertical) return delta < 0 ? "up" : "down";
-            return delta < 0 ? "left" : "right";
+            if (Math.abs(comb.teeth) < 2) {
+                cancelPending();
+                return delta == 0 ? "" : direction();
+            }
+            if (delta == 0) return "";
+            if (pending != comb.teeth) due = time + CONFIRM_MS;
+            return Math.abs(delta) == 2 ? direction() : "";
         }
     }
 
