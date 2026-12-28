@@ -69,17 +69,19 @@ static void corner_test(void) {
     assert(!strcmp(dispatch("flick-ne"), name));
     assert(!strcmp(dispatch("flick-sw"), name));
   }
-  board.selection = SPACE_INDEX - 2;
+  board.selection = SPACE_INDEX - 3;
   assert(!strcmp(dispatch("select"), "escape"));
-  assert(!strcmp(dispatch("flick-nw"), "tab"));
   assert(!strcmp(dispatch("flick-ne"), "`"));
   assert(!strcmp(dispatch("flick-sw"), "~"));
   dispatch("right");
+  assert(!strcmp(dispatch("select"), "tab"));
+  board.selection = SPACE_INDEX - 4;
   dispatch("flick-nw");
   assert(board.mods == ALT);
   dispatch("space");
   assert(board.output_mods == ALT && !board.mods);
-  dispatch("flick-ne");
+  board.selection = SPACE_INDEX - 1;
+  dispatch("select");
   assert(board.mods == SHIFT && !board.locks);
   board.selection = 19;
   assert(!strcmp(dispatch("select"), ";") && !board.output_mods);
@@ -87,17 +89,19 @@ static void corner_test(void) {
   assert(!strcmp(dispatch("flick-nw"), "'"));
   assert(!strcmp(dispatch("flick-se"), "\""));
   board.selection = SPACE_INDEX - 1;
-  activate("flick-ne", true);
+  activate("select", true);
   dispatch("space");
   assert(board.mods == SHIFT && board.locks == SHIFT);
   board.selection = 19;
   assert(!strcmp(dispatch("flick-nw"), "'") && !board.output_mods);
-  board.selection = SPACE_INDEX - 2;
+  board.selection = SPACE_INDEX - 3;
   assert(!strcmp(dispatch("flick-ne"), "`") && !board.output_mods);
-  assert(!strcmp(dispatch("flick-nw"), "tab") && board.output_mods == SHIFT);
   dispatch("right");
-  dispatch("flick-ne");
+  assert(!strcmp(dispatch("select"), "tab") && board.output_mods == SHIFT);
+  dispatch("right");
+  dispatch("select");
   assert(!board.mods && !board.locks);
+  board.selection = SPACE_INDEX - 4;
   dispatch("flick-sw");
   assert(board.caps);
   dispatch("flick-sw");
@@ -110,16 +114,16 @@ static void corner_test(void) {
     assert(!strcmp(dispatch("select"), symbols[i]));
   }
   board.selection = SPACE_INDEX + 3;
+  assert(!strcmp(dispatch("select"), "enter"));
+  dispatch("left");
   assert(!strcmp(dispatch("select"), "backspace"));
   assert(!strcmp(dispatch("flick-ne"), "delete"));
-  dispatch("left");
-  assert(!strcmp(dispatch("select"), "enter"));
   board.selection = START;
 }
 
 static void grid_test(void) {
-  assert(COLUMNS == 10 && sizeof(keys) / sizeof(*keys) == 36);
-  int thumbs[] = {30, 31, 32, 32, 32, 32, 33, 33, 34, 35};
+  assert(COLUMNS == 10 && sizeof(keys) / sizeof(*keys) == 38);
+  int thumbs[] = {30, 31, 32, 33, 34, 34, 34, 35, 36, 37};
   for (int col = 0; col < COLUMNS; col++) {
     int x = 6 + 80 * col + 40;
     int thumb = thumbs[col];
@@ -133,11 +137,11 @@ static void grid_test(void) {
       assert(key->moves[2] == (row == 0 ? thumb : index - COLUMNS));
     }
   }
-  assert(keys[SPACE_INDEX].x == 2 && keys[SPACE_INDEX].width == 4);
-  assert(!strcmp(keys[keys[SPACE_INDEX].moves[2]].values[0], "v"));
+  assert(keys[SPACE_INDEX].x == 4 && keys[SPACE_INDEX].width == 3);
+  assert(!strcmp(keys[keys[SPACE_INDEX].moves[2]].values[0], "n"));
   board.selection = SPACE_INDEX;
   dispatch("left");
-  assert(!strcmp(keys[board.selection].values[0], "ctrl"));
+  assert(!strcmp(keys[board.selection].values[0], "shift"));
   dispatch("right");
   dispatch("right");
   const char *outputs[] = {"home",     "pageUp",     "end",
@@ -209,11 +213,12 @@ static void repeat_test(void) {
   assert(board.selection == START + 1);
   stick("right");
   assert(!*stick("repeat-cycle") && board.selection == START + 2);
-  board.selection = SPACE_INDEX - 1;
+  board.selection = SPACE_INDEX - 4;
   assert(!*stick("select") && !*stick("repeat-select") && board.mods == CTRL);
-  assert(!repeatable(board.selection, "flick-ne"));
+  assert(!repeatable(board.selection, "flick-se"));
   assert(!repeatable(board.selection, "flick-sw"));
-  assert(!repeatable(SPACE_INDEX - 2, "flick-se"));
+  assert(!repeatable(SPACE_INDEX - 1, "select"));
+  assert(!repeatable(SPACE_INDEX - 3, "flick-se"));
   assert(!repeatable(START, "flick-n"));
   dispatch("release");
   board.selection = SPACE_INDEX + 1;
@@ -248,6 +253,27 @@ static void repeat_test(void) {
   assert(!strcmp(stick("32767 0"), "cursorRight") && !board.stick_repeat.due);
   stick("0 0");
   stick("cycle");
+  board.selection = START;
+}
+
+static void feedback_test(void) {
+  board.selection = START;
+  take_feedback();
+  dispatch("select");
+  assert(take_feedback() == TICK && take_feedback() == SILENT);
+  dispatch("right");
+  assert(take_feedback() == SILENT);
+  dispatch("ctrl");
+  assert(take_feedback() == TICK);
+  dispatch("lock-ctrl");
+  assert(take_feedback() == THUMP);
+  dispatch("ctrl");
+  assert(take_feedback() == TICK && !board.mods);
+  stick("space");
+  assert(take_feedback() == TICK);
+  stick("repeat-space");
+  assert(take_feedback() == SILENT);
+  dispatch("release");
   board.selection = START;
 }
 
@@ -324,6 +350,7 @@ int main(void) {
   controller_mod_test();
   controller_escape_test();
   repeat_test();
+  feedback_test();
   navigation_test();
   assert(!*stick("shift-down") && modifiers() == SHIFT);
   assert(!*stick("probe") && modifiers() == SHIFT);
@@ -398,7 +425,7 @@ int main(void) {
     buf[31] = 0;
     assert(stick(buf));
   }
-  int ctrl = keys[1].moves[2];
+  int ctrl = keys[0].moves[2];
   assert(!strcmp(keys[ctrl].values[0], "ctrl"));
   board.selection = ctrl;
   stick("25000 -25000");
@@ -410,8 +437,14 @@ int main(void) {
   assert(board.mods == META);
   board.selection = START;
   assert(!strcmp(dispatch("select"), "g"));
-  assert(board.output_mods == META && board.mods == META &&
-         board.locks == META);
+  assert(board.output_mods == META && !board.mods && !board.locks);
+  board.selection = ctrl;
+  dispatch("flick-se");
+  dispatch("flick-se");
+  assert(!board.mods);
+  activate("flick-se", true);
+  assert(board.locks == META);
+  board.selection = START;
   assert(!strcmp(stick("space"), "space") && board.output_mods == META &&
          board.mods == META);
   assert(!strcmp(stick("backspace"), "backspace") && board.mods == META);
@@ -437,7 +470,7 @@ int main(void) {
   assert(!board.mods);
   dispatch("lock-ctrl");
   activate("alt", true);
-  dispatch("meta");
+  dispatch("lock-meta");
   assert(!strcmp(stick("space"), "space") && board.mods == (CTRL | ALT | META));
   stick("release");
   assert(!board.mods && !board.locks && !board.output_mods);
@@ -451,7 +484,7 @@ int main(void) {
   dispatch("jump-nav");
   dispatch("toggle");
   assert(board.closed && !board.nav && board.selection == START + 1);
-  assert(modifiers() == (META | CTRL) && board.locks == META);
+  assert(modifiers() == (META | CTRL) && !board.locks);
   board.closed = false;
   dispatch("release");
   restore_board(~0u, SHIFT, SHIFT);

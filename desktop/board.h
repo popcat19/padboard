@@ -15,6 +15,7 @@ typedef struct {
   bool fired;
 } Repeat;
 
+typedef enum { SILENT, TICK, THUMP } Feedback;
 enum { SHIFT = 1, CTRL = 2, ALT = 4, META = 8 };
 typedef struct {
   int selection, saved, hover, pressed, origin;
@@ -25,6 +26,7 @@ typedef struct {
   const char *preview, *drag, *remote_hold;
   Repeat pointer_repeat, stick_repeat;
   int select_target;
+  Feedback feedback;
 } Board;
 
 typedef struct {
@@ -65,3 +67,7 @@ void draw(unsigned char *data, int width, int height, double scale);
 int open_overlay(void);
 int update_overlay(bool readable);
 bool type_key(const char *text);
+void open_haptic(void);
+void close_haptic(void);
+void play_haptic(Feedback feedback);
+Feedback take_feedback(void);

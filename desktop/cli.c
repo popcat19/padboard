@@ -87,6 +87,7 @@ static int bind_local(struct sockaddr_un *path, int type) {
   return fd;
 }
 static bool emit(const char *output) {
+  play_haptic(take_feedback());
   // Socket lifetime is the capture signal. Closing it restores mouse routing
   // even when the overlay exits without a final controller event.
   if (!board.combing || board.closed)
@@ -146,8 +147,10 @@ static int serve(int ready_fd) {
   close(null);
   restore();
   set_combing(true);
-  if (!headless)
+  if (!headless) {
     refresh_palette();
+    open_haptic();
+  }
   int wayland = headless ? -1 : open_overlay();
   if (!headless && wayland < 0)
     return 2;
@@ -241,6 +244,7 @@ static int start(int lock) {
     int result = serve(sync[1]);
     if (!headless)
       close_overlay();
+    close_haptic();
     retire(result == 0);
     _exit(result);
   }
@@ -266,7 +270,8 @@ static int start(int lock) {
 int main(int argc, char **argv) {
   if (argc != 2 || !valid(argv[1])) {
     fputs("usage: padboard "
-          "toggle|show|hide|release|lock-{shift,ctrl,alt}|status|up|down|left|"
+          "toggle|show|hide|release|lock-{shift,ctrl,alt,meta}|status|up|down|"
+          "left|"
           "right|cycle|select|flick-{nw,ne,sw,se,n,s,w,e}|shift|ctrl|alt|"
           "meta|nav|jump-nav|comb|caps|backspace|space|"
           "enter|tab|escape|delete|home|end|pageUp|pageDown|cursor{Left,Right,"

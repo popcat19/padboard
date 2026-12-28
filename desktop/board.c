@@ -22,8 +22,8 @@ static const char *commands[] = {
     "ctrl",      "alt",        "meta",      "nav",        "caps",
     "tab",       "escape",     "delete",    "home",       "end",
     "pageUp",    "pageDown",   "cursorUp",  "cursorDown", "cycle",
-    "release",   "lock-shift", "lock-ctrl", "lock-alt",   "jump-nav",
-    "comb"};
+    "release",   "lock-shift", "lock-ctrl", "lock-alt",   "lock-meta",
+    "jump-nav",  "comb"};
 static const char *flicks[] = {"select",   "flick-nw", "flick-ne",
                                "flick-sw", "flick-se", "flick-w",
                                "flick-e",  "flick-n",  "flick-s"};
@@ -132,10 +132,11 @@ static void change_modifier(unsigned mod, bool lock) {
     board.mods &= ~mod;
     board.locks &= ~mod;
   } else {
-    if (lock || mod == META)
+    if (lock)
       board.locks |= mod;
     board.mods |= mod;
   }
+  board.feedback = board.locks & mod ? THUMP : TICK;
 }
 
 const char *dispatch(const char *action) { return activate(action, false); }
@@ -212,9 +213,11 @@ const char *activate(const char *action, bool long_press) {
     cancel_stick();
     cancel_holds();
     board.closed = true;
-  } else if (!strcmp(action, "caps"))
+  } else if (!strcmp(action, "caps")) {
     board.caps = !board.caps;
-  else if (!strcmp(action, "nav")) {
+    board.feedback = TICK;
+  } else if (!strcmp(action, "nav")) {
+    board.feedback = TICK;
     cancel_left();
     if (board.jumping)
       return_from_nav();
@@ -225,6 +228,7 @@ const char *activate(const char *action, bool long_press) {
     if (board.output_mods == SHIFT && strlen(action) == 1)
       board.output_mods = 0;
     board.mods = board.locks;
+    board.feedback = TICK;
     return action;
   }
   return "";
@@ -338,7 +342,10 @@ void draw(unsigned char *data, int width, int height, double scale) {
       bool nav = !strcmp(k->values[0], "nav");
       bool ctrl = !strcmp(k->values[0], "ctrl");
       bool narrow = r.w < 52;
-      if ((nav && r.w < 110) || narrow)
+      // Diagonal labels do not fit beside the arrows on a narrow Nav key.
+      if (nav && narrow && dx[j] && dy[j])
+        continue;
+      if ((nav && r.w < 110) || narrow || (i == SPACE_INDEX && r.w < 140))
         hint = compact(hint);
       int font = r.w >= 60 ? 11 : 8;
       if (nav && r.w < 110)

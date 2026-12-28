@@ -13,10 +13,10 @@ The ten-column layout follows the inner columns of the Planck keymap. Flick to t
 | M and comma | # and backslash | ~ and pipe |
 | Period and slash | PgUp and PgDn | Home and End |
 
-Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a single quote or bottom right for a double quote. Flick comma, period or slash to the top left for `<`, `>` or `?`. The bottom row is Esc, Ctrl, Space (4 cells), Nav (2), Enter, Bksp. From Space, move left once for Ctrl or right once for Nav.
+Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a single quote or bottom right for a double quote. Flick comma, period or slash to the top left for `<`, `>` or `?`. The bottom row is Ctrl, Esc, Tab, Shift, Space (3 cells), Nav, Bksp, Enter. From Space, move left once for Shift or right once for Nav.
 
-- Esc: top left Tab, top right backtick, bottom left tilde, bottom right Hide.
-- Ctrl: top left Alt, top right Shift, bottom left Caps, bottom right Meta.
+- Esc: top right backtick, bottom left tilde, bottom right Hide.
+- Ctrl: top left Alt, bottom left Caps, bottom right Meta.
 - Nav: swipe straight for arrows. Upper corners send Home and PgUp, lower corners End and PgDn. Tap to toggle D-pad cursor mode.
 - Bksp: top right Delete.
 
@@ -32,7 +32,7 @@ nix-shell --run './desktop/build.sh'
 
 With a flake-only setup, use `nix-shell -I nixpkgs=flake:nixpkgs` and run the build script inside it. The desktop build uses a C17 compiler, pkg-config, Python 3, wayland-scanner, Wayland client and cursor libraries, wayland-protocols, libxkbcommon and Cairo. The JVM tests also need JDK 21.
 
-The executable needs a Wayland session with layer-shell and virtual-keyboard support, US XKB data and a private `XDG_RUNTIME_DIR`. Fredoka is preferred, with system fallback. Set `PADBOARD_OUTPUT` to a connector name such as `DSI-1` to pin the overlay to one screen. Set `PADBOARD_HEIGHT` to a percentage from 10 to 100 to span the full width at that share of the usable height, with keys and labels scaled to fit. Both are read when the overlay opens. The bottom-anchored overlay uses keyboard interactivity NONE and an input region restricted to the panel. The focused application receives virtual US keyboard events. Compositor shortcuts still apply. Check the target before typing.
+The executable needs a Wayland session with layer-shell and virtual-keyboard support, US XKB data and a private `XDG_RUNTIME_DIR`. Fredoka is preferred, with system fallback. Set `PADBOARD_OUTPUT` to a connector name such as `DSI-1` to pin the overlay to one screen. Set `PADBOARD_HEIGHT` to a percentage from 10 to 100 to span the full width at that share of the usable height, with keys and labels scaled to fit. Set `PADBOARD_HAPTIC` to the name of a rumble device, or `auto` for the first one found, to vibrate on touch presses, typed keys and modifier taps, with a stronger pulse for a lock. Repeats, highlight moves and held L2 stay silent. It is off by default and needs write access to the event device. All are read when the overlay opens. The bottom-anchored overlay uses keyboard interactivity NONE and an input region restricted to the panel. The focused application receives virtual US keyboard events. Compositor shortcuts still apply. Check the target before typing.
 
 With the desktop Kanata profile, double-tap Start within 200 ms to open or close Padboard. A single tap while hidden does nothing. While open, tap Start to jump to Nav and steer the caret with the D-pad. Tap again to restore the previous highlight and mode. The single tap waits for the double-tap window.
 
@@ -49,9 +49,8 @@ R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right st
 | `status` | Prints shown (exit 0) or hidden (exit 1). Errors exit 2. |
 | `left`, `right`, `up`, `down`, `select` | Move the highlight or choose its center. Hidden actions exit 1. |
 | `flick-nw`, `flick-ne`, `flick-sw`, `flick-se`, `flick-n`, `flick-s`, `flick-e`, `flick-w` | Choose a labeled alternate. Empty slots do nothing. |
-| `shift`, `ctrl`, `alt` | Latch for one output. Repeat to cancel. |
-| `meta` | Toggle a persistent left Super hold. |
-| `lock-shift`, `lock-ctrl`, `lock-alt` | Lock until the same modifier is tapped again. |
+| `shift`, `ctrl`, `alt`, `meta` | Latch for one output. Repeat to cancel. |
+| `lock-shift`, `lock-ctrl`, `lock-alt`, `lock-meta` | Lock until the same modifier is tapped again. |
 | `release` | Clear modifiers and stop stick capture and repeats without hiding. |
 | `caps`, `nav` | Toggle caps or D-pad cursor navigation. |
 | `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
@@ -64,11 +63,11 @@ For mouse, touch and right-stick flicks, release before 400 ms for one output. H
 
 ### Held modifiers
 
-Flick Ctrl to the bottom right to toggle **Meta/Super**. It stays down during typing, mouse operations and highlight changes. Flick the same corner again to release it. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
+Flick Ctrl to the bottom right for **Meta/Super**. It follows the same rules as Shift, Ctrl and Alt. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
 
-Shift, Ctrl and Alt stay down until the next Padboard output. A second tap cancels. Hold the key or corner for 600 ms before releasing to lock; tap again to unlock. Moving into a corner restarts the timer. With Shift alone, printable flicks still type the printed symbol. A locked modifier persists across outputs. Desktop shows [once] or [lock]. Android shows a dot or a longer mark. The IME sends app-level modifier events and clears holds when the input session ends or its active controller disconnects.
+Modifiers stay down until the next Padboard output, including during mouse clicks and drags. A second tap cancels. Hold the key or corner for 600 ms before releasing to lock; tap again to unlock. Moving into a corner restarts the timer. With Shift alone, printable flicks still type the printed symbol. A locked modifier persists across outputs. Desktop shows [once] or [lock]. Android shows a dot or a longer mark. The IME sends app-level modifier events and clears holds when the input session ends or its active controller disconnects.
 
-These rules use Unexpected Keyboard’s [default timeout and disabled double-tap locking](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/ConfigPrefs.java#L65-L68), [latching](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L156-L181), [long-press lock](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L432-L440) and [modifier key events](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/KeyEventHandler.java#L194-L226). Persistent single-tap Meta is a Padboard override. Touch input is single-pointer, so use a latch or lock for chords.
+These rules use Unexpected Keyboard’s [default timeout and disabled double-tap locking](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/ConfigPrefs.java#L65-L68), [latching](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L156-L181), [long-press lock](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L432-L440) and [modifier key events](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/KeyEventHandler.java#L194-L226). Touch input is single-pointer, so use a latch or lock for chords.
 
 ### Two highlights and Space combing
 
@@ -93,7 +92,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 Output: `build/padboard-debug.apk`, package `wine.dawn.padboard`, minimum Android 8. The local debug key stays under `build/android/`. Preserve it for same-signature updates. This IME has no launcher activity. Once installed, enable Padboard under Settings → Keyboard → On-screen keyboard, then choose it in the system input-method picker.
 
-Tap for center, swipe toward a printed alternate and release, or hold either to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the top right for Shift or bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
+Tap for center, swipe toward a printed alternate and release, or hold either to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
 
 Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace. Tap Start for Nav and return. Double-tap within 200 ms to hide or show the IME. Android must deliver the taps to the IME, which some apps prevent while hidden. The left stick defaults to combing on every open, with its first step at one-third travel. Tap Select to switch to normal repeating movement. Center the stick to rearm. Partial returns do not repeat steps. Reopening restores the highlighted key and latched or locked modifiers. Switching text fields or apps keeps the key and clears modifiers. Right stick previews, then repeats on hold or commits on quick release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
 

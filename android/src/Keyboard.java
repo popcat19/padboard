@@ -156,7 +156,7 @@ final class Keyboard extends View {
                     ? key.labels[preview] : board.center(key, true);
             if (i == Layout.SPACE_INDEX && preview == 0 && board.leftStick.combing) label = "Space · LS 2";
             if (bounds.width() < 48 * dp) label = Layout.compact(label);
-            int size = label.length() == 1 || key.width > 2 ? 16 : 12;
+            int size = label.length() == 1 || (key.width > 2 && bounds.width() >= 140 * dp) ? 16 : 12;
             if (bounds.width() < 38 * dp && bounds.height() < 48 * dp) size = 11;
             if (key.values[0].equals("nav")) size = bounds.width() < 80 * dp ? 10 : 12;
             text(canvas, label, bounds.centerX(), bounds.centerY(), bright ? colors[Layout.FLOOR] : colors[Layout.LABEL],
@@ -169,7 +169,10 @@ final class Keyboard extends View {
                 boolean nav = key.values[0].equals("nav");
                 boolean ctrl = key.values[0].equals("ctrl");
                 boolean narrow = bounds.width() < 52 * dp;
-                if ((nav && bounds.width() < 110 * dp) || narrow) hint = Layout.compact(hint);
+                // Diagonal labels do not fit beside the arrows on a narrow Nav key.
+                if (nav && narrow && DX[j] != 0 && DY[j] != 0) continue;
+                if ((nav && bounds.width() < 110 * dp) || narrow
+                        || (i == Layout.SPACE_INDEX && bounds.width() < 140 * dp)) hint = Layout.compact(hint);
                 boolean on = board.active(key.values[j]) || preview == j;
                 int font = bounds.width() >= (nav ? 110 : 72) * dp && bounds.height() >= 48 * dp ? 12 : 8;
                 if (ctrl) font = narrow ? 7 : 9;

@@ -37,12 +37,14 @@
       ["/",{"nw":"?","ne":"pageDown","sw":"end"}]
     ],
     [
-      ["escape",{"nw":"tab","ne":"`","sw":"~","se":"hide"}],
-      ["ctrl",{"nw":"alt","ne":"shift","sw":"caps","se":"meta"}],
-      ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},4],
-      ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},2],
-      ["enter"],
-      ["backspace",{"ne":"delete"}]
+      ["ctrl",{"nw":"alt","sw":"caps","se":"meta"}],
+      ["escape",{"ne":"`","sw":"~","se":"hide"}],
+      ["tab"],
+      ["shift"],
+      ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},3],
+      ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"}],
+      ["backspace",{"ne":"delete"}],
+      ["enter"]
     ]
   ],
   "shifted": {":":";",",":"<",".":">","/":"?"},
@@ -55,9 +57,10 @@
     "Hide": "Hid",
     "Space": "Spc",
     "Enter": "Ent",
-    "Right": "Rt",
-    "Down": "Dn",
-    "Left": "Lft"
+    "Up": "↑",
+    "Down": "↓",
+    "Left": "←",
+    "Right": "→"
   },
   "labels": {
     "escape": "Esc",

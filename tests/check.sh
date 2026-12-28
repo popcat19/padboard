@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 export TMPDIR="$PWD/build"
 read -ra flags <<<"$(pkg-config --cflags --libs cairo)"
 cc -D_GNU_SOURCE -std=c17 -Wall -Wextra -Werror -Ibuild -Idesktop -O1 -g \
-	-fsanitize=address,undefined -fno-omit-frame-pointer tests/board-test.c desktop/board.c desktop/stick.c desktop/palette.c \
+	-fsanitize=address,undefined -fno-omit-frame-pointer tests/board-test.c desktop/board.c desktop/{haptic,stick,palette}.c \
 	"${flags[@]}" -lm -o build/board-test
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 build/board-test
 export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$TMPDIR -XX:-UsePerfData"

@@ -8,5 +8,6 @@ Purpose: Locate the Wayland keyboard and its command interface.
 - stick.c: Resolve flicks, Space caret combing and left-stick D-pad steps.
 - overlay.c: Host a non-interactive-keyboard layer with pointer and touch input.
 - build.sh: Generate client bindings and compile the local Wayland executable.
+- haptic.c: Play key ticks on an evdev rumble device.
 - palette.c: Follow Stylix Base16 updates without replacing a good palette with a partial one.
 - protocols/: Vendored layer-shell and virtual-keyboard XML with embedded licenses.

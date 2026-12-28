@@ -95,16 +95,23 @@ static bool fire(Repeat *timer, int64_t time) {
   return true;
 }
 
+// Repeats type without a tick, so a held key does not buzz.
+static const char *repeat(const char *action) {
+  const char *output = dispatch(action);
+  board.feedback = SILENT;
+  return output;
+}
+
 const char *repeat_due(int64_t time) {
   if (fire(&board.pointer_repeat, time)) {
     if (board.pressed != board.selection)
       leave_nav();
     board.selection = board.pressed;
-    return dispatch(board.drag ? board.drag : "select");
+    return repeat(board.drag ? board.drag : "select");
   }
   if (fire(&board.stick_repeat, time)) {
     board.selection = board.origin;
-    return dispatch(board.preview);
+    return repeat(board.preview);
   }
   return "";
 }
@@ -196,7 +203,7 @@ const char *stick(const char *packet) {
       board.remote_hold = NULL;
       return "";
     }
-    return dispatch(board.remote_hold);
+    return repeat(board.remote_hold);
   }
   static const char *const buttons[] = {"select",    "enter", "space",
                                         "backspace", "left",  "right",

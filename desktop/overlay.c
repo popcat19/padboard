@@ -201,16 +201,18 @@ static void press(int key, wl_fixed_t x, wl_fixed_t y) {
   board.pressed = key;
   board.drag = NULL;
   board.dirty = true;
+  if (key >= 0)
+    play_haptic(TICK);
 }
 
 static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
   double dx = wl_fixed_to_double(x - start_x) / unit;
   double dy = wl_fixed_to_double(start_y - y) / unit;
   if (is_space(board.pressed)) {
-    int delta = comb(&pointer_comb, dx, -dy,
-                     space_travel((int)lround(width / unit),
-                                  (int)lround(height / unit)),
-                     36);
+    int delta = comb(
+        &pointer_comb, dx, -dy,
+        space_travel((int)lround(width / unit), (int)lround(height / unit)),
+        36);
     if (delta) {
       combed = true;
       board.pointer_repeat.due = 0;
@@ -219,6 +221,7 @@ static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
       const char *action = caret_action(&pointer_comb, delta);
       for (int i = 0; i < abs(delta); i++)
         type_key(dispatch(action));
+      play_haptic(take_feedback());
     }
     return;
   }
@@ -242,6 +245,9 @@ static void release(bool commit) {
     if (*text)
       type_key(text);
     sync_keys(modifiers());
+    // The press already ticked. Only a lock needs its own pulse.
+    if (take_feedback() == THUMP)
+      play_haptic(THUMP);
   }
   board.pointer_repeat = (Repeat){0};
   board.pressed = -1;
@@ -401,8 +407,7 @@ static void global(void *data, struct wl_registry *reg, uint32_t name,
   // Names arrived in version 4. Older compositors choose the output.
   if (!strcmp(interface, wl_output_interface.name) && version >= 4 &&
       output_count < 8) {
-    struct wl_output *o =
-        wl_registry_bind(reg, name, &wl_output_interface, 4);
+    struct wl_output *o = wl_registry_bind(reg, name, &wl_output_interface, 4);
     outputs[output_count].output = o;
     wl_output_add_listener(o, &output_events, outputs[output_count].name);
     output_count++;

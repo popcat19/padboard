@@ -251,7 +251,7 @@ final class Board {
             mods &= ~bit;
             locks &= ~bit;
         } else {
-            if (lock || bit == META) locks |= bit;
+            if (lock) locks |= bit;
             mods |= bit;
         }
     }
