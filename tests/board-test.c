@@ -487,7 +487,7 @@ int main(void) {
   cairo_surface_t *surface =
       cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 816, 288);
   unsigned char *data = cairo_image_surface_get_data(surface);
-  draw(data, 816, 288);
+  draw(data, 816, 288, 1);
   assert(data[3] == 0);
   assert(data[(4 * 816 + 32) * 4 + 3] == 204);    // Panel
   assert(data[(12 * 816 + 32) * 4 + 3] == 204);   // Key
@@ -504,7 +504,7 @@ int main(void) {
          CAIRO_STATUS_SUCCESS);
   cairo_surface_destroy(surface);
   surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 360, 288);
-  draw(cairo_image_surface_get_data(surface), 360, 288);
+  draw(cairo_image_surface_get_data(surface), 360, 288, 1);
   cairo_surface_mark_dirty(surface);
   assert(cairo_surface_write_to_png(surface, "build/compact.png") ==
          CAIRO_STATUS_SUCCESS);

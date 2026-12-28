@@ -290,10 +290,13 @@ static const char *compact(const char *label) {
   return label;
 }
 
-void draw(unsigned char *data, int width, int height) {
+void draw(unsigned char *data, int width, int height, double scale) {
   cairo_surface_t *surface = cairo_image_surface_create_for_data(
       data, CAIRO_FORMAT_ARGB32, width, height, width * 4);
   cairo_t *c = cairo_create(surface);
+  cairo_scale(c, scale, scale);
+  width = (int)lround(width / scale);
+  height = (int)lround(height / scale);
   box(c, (Rect){0, 0, width, height}, 16, PANEL_RGB);
   for (int i = 0; i < (int)COUNT(keys); i++) {
     const Key *k = &keys[i];

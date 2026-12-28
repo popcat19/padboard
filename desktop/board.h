@@ -61,7 +61,7 @@ const char *repeat_due(int64_t time);
 void cancel_stick(void);
 int caret_steps(void);
 int hit(double x, double y, int width, int height);
-void draw(unsigned char *data, int width, int height);
+void draw(unsigned char *data, int width, int height, double scale);
 int open_overlay(void);
 int update_overlay(bool readable);
 bool type_key(const char *text);

@@ -32,7 +32,7 @@ nix-shell --run './desktop/build.sh'
 
 With a flake-only setup, use `nix-shell -I nixpkgs=flake:nixpkgs` and run the build script inside it. The desktop build uses a C17 compiler, pkg-config, Python 3, wayland-scanner, Wayland client and cursor libraries, wayland-protocols, libxkbcommon and Cairo. The JVM tests also need JDK 21.
 
-The executable needs a Wayland session with layer-shell and virtual-keyboard support, US XKB data and a private `XDG_RUNTIME_DIR`. Fredoka is preferred, with system fallback. The bottom-anchored overlay uses keyboard interactivity NONE and an input region restricted to the panel. The focused application receives virtual US keyboard events. Compositor shortcuts still apply. Check the target before typing.
+The executable needs a Wayland session with layer-shell and virtual-keyboard support, US XKB data and a private `XDG_RUNTIME_DIR`. Fredoka is preferred, with system fallback. Set `PADBOARD_OUTPUT` to a connector name such as `DSI-1` to pin the overlay to one screen. Set `PADBOARD_HEIGHT` to a percentage from 10 to 100 to span the full width at that share of the usable height, with keys and labels scaled to fit. Both are read when the overlay opens. The bottom-anchored overlay uses keyboard interactivity NONE and an input region restricted to the panel. The focused application receives virtual US keyboard events. Compositor shortcuts still apply. Check the target before typing.
 
 With the desktop Kanata profile, double-tap Start within 200 ms to open or close Padboard. A single tap while hidden does nothing. While open, tap Start to jump to Nav and steer the caret with the D-pad. Tap again to restore the previous highlight and mode. The single tap waits for the double-tap window.
 

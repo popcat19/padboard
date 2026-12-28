@@ -4,6 +4,7 @@
 #include "virtual.h"
 #include <errno.h>
 #include <linux/input-event-codes.h>
+#include <math.h>
 #include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -27,6 +28,14 @@ static struct wl_cursor_theme *theme;
 static uint32_t seat_name;
 static struct xkb_keymap *map;
 static int width, height, inset;
+// Share of the usable screen height in percent. 0 keeps the compact panel.
+static int fill;
+static double unit = 1;
+static struct {
+  struct wl_output *output;
+  char name[32];
+} outputs[8];
+static int output_count;
 static int finger = -1;
 static struct wl_pointer *pointer;
 static struct wl_touch *touch;
@@ -176,8 +185,9 @@ bool type_key(const char *text) {
 }
 
 static int at(wl_fixed_t x, wl_fixed_t y) {
-  return hit(wl_fixed_to_double(x) - inset, wl_fixed_to_double(y), width,
-             height);
+  return hit((wl_fixed_to_double(x) - inset) / unit,
+             wl_fixed_to_double(y) / unit, (int)lround(width / unit),
+             (int)lround(height / unit));
 }
 static void press(int key, wl_fixed_t x, wl_fixed_t y) {
   cancel_stick();
@@ -194,10 +204,13 @@ static void press(int key, wl_fixed_t x, wl_fixed_t y) {
 }
 
 static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
-  double dx = wl_fixed_to_double(x) - wl_fixed_to_double(start_x);
-  double dy = wl_fixed_to_double(start_y) - wl_fixed_to_double(y);
+  double dx = wl_fixed_to_double(x - start_x) / unit;
+  double dy = wl_fixed_to_double(start_y - y) / unit;
   if (is_space(board.pressed)) {
-    int delta = comb(&pointer_comb, dx, -dy, space_travel(width, height), 36);
+    int delta = comb(&pointer_comb, dx, -dy,
+                     space_travel((int)lround(width / unit),
+                                  (int)lround(height / unit)),
+                     36);
     if (delta) {
       combed = true;
       board.pointer_repeat.due = 0;
@@ -351,6 +364,27 @@ static void capabilities(void *data, struct wl_seat *s, uint32_t caps) {
 static const struct wl_seat_listener seat_events = {.capabilities =
                                                         capabilities};
 
+static void output_geometry(void *data, struct wl_output *o, int32_t x,
+                            int32_t y, int32_t w, int32_t h, int32_t subpixel,
+                            const char *make, const char *model,
+                            int32_t transform) {}
+static void output_mode(void *data, struct wl_output *o, uint32_t flags,
+                        int32_t w, int32_t h, int32_t refresh) {}
+static void output_done(void *data, struct wl_output *o) {}
+static void output_scale(void *data, struct wl_output *o, int32_t factor) {}
+static void output_name(void *data, struct wl_output *o, const char *name) {
+  snprintf(data, sizeof(outputs[0].name), "%s", name);
+}
+static void output_description(void *data, struct wl_output *o,
+                               const char *description) {}
+static const struct wl_output_listener output_events = {
+    .geometry = output_geometry,
+    .mode = output_mode,
+    .done = output_done,
+    .scale = output_scale,
+    .name = output_name,
+    .description = output_description};
+
 static void global(void *data, struct wl_registry *reg, uint32_t name,
                    const char *interface, uint32_t version) {
 #define BIND(obj, protocol)                                                    \
@@ -364,6 +398,15 @@ static void global(void *data, struct wl_registry *reg, uint32_t name,
   BIND(shell, zwlr_layer_shell_v1);
   BIND(manager, zwp_virtual_keyboard_manager_v1);
 #undef BIND
+  // Names arrived in version 4. Older compositors choose the output.
+  if (!strcmp(interface, wl_output_interface.name) && version >= 4 &&
+      output_count < 8) {
+    struct wl_output *o =
+        wl_registry_bind(reg, name, &wl_output_interface, 4);
+    outputs[output_count].output = o;
+    wl_output_add_listener(o, &output_events, outputs[output_count].name);
+    output_count++;
+  }
 }
 static void removed(void *data, struct wl_registry *reg, uint32_t name) {
   if (name == seat_name)
@@ -378,13 +421,14 @@ static void configure(void *data, struct zwlr_layer_surface_v1 *l,
     w = 800;
   if (!h)
     h = 288;
-  if (w < 240 || w > 32768 || h < 144 || h > 1024) {
+  if (w < 240 || w > 32768 || h < 144 || h > 4096) {
     board.closed = true;
     return;
   }
-  width = w > 816 ? 816 : (int)w;
+  width = !fill && w > 816 ? 816 : (int)w;
   height = (int)h;
   inset = ((int)w - width) / 2;
+  unit = fill ? fmax(1, fmin(width / 816., height / 288.)) : 1;
   struct wl_region *region = wl_compositor_create_region(compositor);
   wl_region_add(region, inset, 0, width, height);
   wl_surface_set_input_region(surface, region);
@@ -410,7 +454,7 @@ static bool paint(void) {
   unsigned char *image = calloc(width * height, 4);
   if (!image)
     return false;
-  draw(image, width, height);
+  draw(image, width, height, unit);
   for (int i = 0; i < height; i++)
     memcpy(pixels + 4 * (i * total + inset), image + 4 * i * width, 4 * width);
   free(image);
@@ -438,6 +482,46 @@ int update_overlay(bool readable) {
   return flush_display();
 }
 
+static void measured(void *data, struct zwlr_layer_surface_v1 *l,
+                     uint32_t serial, uint32_t w, uint32_t h) {
+  zwlr_layer_surface_v1_ack_configure(l, serial);
+  *(int *)data = (int)h;
+}
+static void unmeasured(void *data, struct zwlr_layer_surface_v1 *l) {
+  *(int *)data = 0;
+}
+static const struct zwlr_layer_surface_v1_listener measure_events = {
+    measured, unmeasured};
+
+// An unmapped surface anchored to every edge is offered the usable area, which
+// already accounts for rotation, scale and bars.
+static int usable_height(struct wl_output *output) {
+  int area = -1;
+  struct wl_surface *s = wl_compositor_create_surface(compositor);
+  struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(
+      shell, s, output, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "padboard-measure");
+  zwlr_layer_surface_v1_add_listener(l, &measure_events, &area);
+  zwlr_layer_surface_v1_set_anchor(l, ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+                                          ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
+  wl_surface_commit(s);
+  while (area < 0)
+    if (wl_display_dispatch(display) < 0)
+      return 0;
+  zwlr_layer_surface_v1_destroy(l);
+  wl_surface_destroy(s);
+  return area;
+}
+
+static struct wl_output *chosen_output(void) {
+  const char *want = getenv("PADBOARD_OUTPUT");
+  for (int i = 0; want && *want && i < output_count; i++)
+    if (!strcmp(want, outputs[i].name))
+      return outputs[i].output;
+  return NULL;
+}
+
 int open_overlay(void) {
   display = wl_display_connect(NULL);
   if (!display)
@@ -452,15 +536,25 @@ int open_overlay(void) {
   wl_seat_add_listener(seat, &seat_events, NULL);
   if (!init_keyboard())
     return -1;
+  // The registry only announced the outputs, so wait for their names.
+  if (wl_display_roundtrip(display) < 0)
+    return -1;
+  struct wl_output *output = chosen_output();
+  const char *share = getenv("PADBOARD_HEIGHT");
+  int percent = share ? atoi(share) : 0;
+  int area = percent >= 10 && percent <= 100 ? usable_height(output) : 0;
+  int target = area * percent / 100;
+  fill = target >= 144 ? percent : 0;
   surface = wl_compositor_create_surface(compositor);
   struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(
-      shell, surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "padboard");
+      shell, surface, output, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "padboard");
   zwlr_layer_surface_v1_add_listener(l, &layer_events, NULL);
   zwlr_layer_surface_v1_set_anchor(l, ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
                                           ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
                                           ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
-  zwlr_layer_surface_v1_set_size(l, 0, 288);
-  zwlr_layer_surface_v1_set_margin(l, 0, 8, 16, 8);
+  zwlr_layer_surface_v1_set_size(l, 0, fill ? target : 288);
+  if (!fill)
+    zwlr_layer_surface_v1_set_margin(l, 0, 8, 16, 8);
   zwlr_layer_surface_v1_set_keyboard_interactivity(
       l, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
   wl_surface_commit(surface);
