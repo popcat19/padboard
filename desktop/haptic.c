@@ -12,9 +12,24 @@
 
 static const struct {
   uint16_t milliseconds, magnitude;
-} pulses[] = {[TICK] = {12, 0x4800}, [THUMP] = {24, 0x7fff}};
+} pulses[] = {[TICK] = {12, 0x9400}, [THUMP] = {24, 0xffff}};
 static int device = -1;
-static int16_t effects[] = {[TICK] = -1, [THUMP] = -1};
+// Some motors hold a single effect, so both pulses share one slot.
+static struct ff_effect effect;
+static Feedback loaded;
+
+static bool load(Feedback feedback) {
+  if (loaded == feedback)
+    return true;
+  effect.type = FF_RUMBLE;
+  effect.replay.length = pulses[feedback].milliseconds;
+  effect.u.rumble.strong_magnitude = pulses[feedback].magnitude;
+  effect.u.rumble.weak_magnitude = pulses[feedback].magnitude;
+  if (ioctl(device, EVIOCSFF, &effect) < 0)
+    return false;
+  loaded = feedback;
+  return true;
+}
 
 static bool rumbles(int fd, const char *want) {
   unsigned char bits[FF_MAX / 8 + 1] = {0};
@@ -48,27 +63,24 @@ void open_haptic(void) {
       close_haptic();
   }
   closedir(dir);
-  for (int i = TICK; device >= 0 && i <= THUMP; i++) {
-    struct ff_effect effect = {
-        .type = FF_RUMBLE,
-        .id = -1,
-        .replay = {.length = pulses[i].milliseconds},
-        .u.rumble = {.strong_magnitude = pulses[i].magnitude,
-                     .weak_magnitude = pulses[i].magnitude}};
-    if (ioctl(device, EVIOCSFF, &effect) < 0)
-      close_haptic();
-    else
-      effects[i] = effect.id;
-  }
+  effect = (struct ff_effect){.id = -1};
+  loaded = SILENT;
+  if (device >= 0 && !load(TICK))
+    close_haptic();
 }
 
 void play_haptic(Feedback feedback) {
   if (device < 0 || feedback == SILENT)
     return;
-  struct input_event event = {
-      .type = EV_FF, .code = (uint16_t)effects[feedback], .value = 1};
   // An unplugged controller must not stop typing.
-  if (write(device, &event, sizeof(event)) < 0 && errno != EAGAIN)
+  if (!load(feedback)) {
+    if (errno == ENODEV)
+      close_haptic();
+    return;
+  }
+  struct input_event event = {
+      .type = EV_FF, .code = (uint16_t)effect.id, .value = 1};
+  if (write(device, &event, sizeof(event)) < 0 && errno == ENODEV)
     close_haptic();
 }
 
