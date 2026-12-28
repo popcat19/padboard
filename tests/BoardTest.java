@@ -23,7 +23,7 @@ public final class BoardTest {
                 }
             }
         }
-        board.selection = Layout.SPACE_INDEX - 4;
+        board.selection = Layout.SPACE_INDEX - 5;
         board.apply("flick-nw");
         board.apply("space");
         if (board.outputMods != Board.ALT || board.mods != 0) throw new AssertionError("Alt latch");
@@ -328,7 +328,7 @@ public final class BoardTest {
                 || Layout.COLORS[20][Layout.LABEL] != 0xfff8a4a3
                 || Layout.COLORS[250][Layout.ACTIVE] != 0xffbcdbfc) throw new AssertionError("PMD seed");
         Board board = new Board();
-        if (Layout.KEYS.length != 38) throw new AssertionError("thumb row");
+        if (Layout.KEYS.length != 39) throw new AssertionError("thumb row");
         board.selection = Layout.SPACE_INDEX;
         board.apply("left");
         expect(Layout.KEYS[board.selection].values[0], "shift");
@@ -339,6 +339,8 @@ public final class BoardTest {
         expect(board.apply("flick-ne"), "`");
         expect(board.apply("flick-sw"), "~");
         expect(board.apply("flick-se"), "hide");
+        board.apply("left");
+        expect(Layout.KEYS[board.selection].values[0], "meta");
         board.apply("left");
         expect(Layout.KEYS[board.selection].values[0], "ctrl");
         board.apply("left");
@@ -425,7 +427,7 @@ public final class BoardTest {
         expect(board.stick(0.33f, 0), "");
         expect(board.apply(board.stick(0, 0)), "F5");
         expect(board.stick(0, 0), "");
-        board.selection = Layout.SPACE_INDEX - 4;
+        board.selection = Layout.SPACE_INDEX - 5;
         board.apply("flick-se", true);
         board.selection = 0;
         expect(board.apply("select"), "q");
@@ -433,7 +435,7 @@ public final class BoardTest {
         expect(board.apply("space"), "space");
         expect(board.apply("backspace"), "backspace");
         if (board.mods != Board.META || board.outputMods != Board.META) throw new AssertionError("held");
-        board.selection = Layout.SPACE_INDEX - 4;
+        board.selection = Layout.SPACE_INDEX - 5;
         board.apply("flick-se");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("toggle");
         board.selection = 0;

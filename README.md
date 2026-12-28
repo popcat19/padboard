@@ -13,7 +13,7 @@ The ten-column layout follows the inner columns of the Planck keymap. Flick to t
 | M and comma | # and backslash | ~ and pipe |
 | Period and slash | PgUp and PgDn | Home and End |
 
-Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a single quote or bottom right for a double quote. Flick comma, period or slash to the top left for `<`, `>` or `?`. The bottom row is Ctrl, Esc, Tab, Shift, Space (3 cells), Nav, Bksp, Enter. From Space, move left once for Shift or right once for Nav.
+Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a single quote or bottom right for a double quote. Flick comma, period or slash to the top left for `<`, `>` or `?`. The bottom row is Ctrl, Meta, Esc, Tab, Shift, Space (2 cells), Nav, Bksp, Enter. From Space, move left once for Shift or right once for Nav.
 
 - Esc: top right backtick, bottom left tilde, bottom right Hide.
 - Ctrl: top left Alt, bottom left Caps, bottom right Meta.
@@ -63,7 +63,7 @@ For mouse, touch and right-stick flicks, release before 400 ms for one output. H
 
 ### Held modifiers
 
-Flick Ctrl to the bottom right for **Meta/Super**. It follows the same rules as Shift, Ctrl and Alt. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
+Tap Meta, or flick Ctrl to the bottom right, for **Meta/Super**. It follows the same rules as Shift, Ctrl and Alt. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
 
 Modifiers stay down until the next Padboard output, including during mouse clicks and drags. A second tap cancels. Hold the key or corner for 600 ms before releasing to lock; tap again to unlock. Moving into a corner restarts the timer. With Shift alone, printable flicks still type the printed symbol. A locked modifier persists across outputs. Desktop shows [once] or [lock]. Android shows a dot or a longer mark. The IME sends app-level modifier events and clears holds when the input session ends or its active controller disconnects.
 

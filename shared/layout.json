@@ -38,10 +38,11 @@
     ],
     [
       ["ctrl",{"nw":"alt","sw":"caps","se":"meta"}],
+      ["meta"],
       ["escape",{"ne":"`","sw":"~","se":"hide"}],
       ["tab"],
       ["shift"],
-      ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},3],
+      ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},2],
       ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"}],
       ["backspace",{"ne":"delete"}],
       ["enter"]

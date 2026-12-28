@@ -75,7 +75,7 @@ static void corner_test(void) {
   assert(!strcmp(dispatch("flick-sw"), "~"));
   dispatch("right");
   assert(!strcmp(dispatch("select"), "tab"));
-  board.selection = SPACE_INDEX - 4;
+  board.selection = SPACE_INDEX - 5;
   dispatch("flick-nw");
   assert(board.mods == ALT);
   dispatch("space");
@@ -101,7 +101,7 @@ static void corner_test(void) {
   dispatch("right");
   dispatch("select");
   assert(!board.mods && !board.locks);
-  board.selection = SPACE_INDEX - 4;
+  board.selection = SPACE_INDEX - 5;
   dispatch("flick-sw");
   assert(board.caps);
   dispatch("flick-sw");
@@ -122,8 +122,8 @@ static void corner_test(void) {
 }
 
 static void grid_test(void) {
-  assert(COLUMNS == 10 && sizeof(keys) / sizeof(*keys) == 38);
-  int thumbs[] = {30, 31, 32, 33, 34, 34, 34, 35, 36, 37};
+  assert(COLUMNS == 10 && sizeof(keys) / sizeof(*keys) == 39);
+  int thumbs[] = {30, 31, 32, 33, 34, 35, 35, 36, 37, 38};
   for (int col = 0; col < COLUMNS; col++) {
     int x = 6 + 80 * col + 40;
     int thumb = thumbs[col];
@@ -137,7 +137,7 @@ static void grid_test(void) {
       assert(key->moves[2] == (row == 0 ? thumb : index - COLUMNS));
     }
   }
-  assert(keys[SPACE_INDEX].x == 4 && keys[SPACE_INDEX].width == 3);
+  assert(keys[SPACE_INDEX].x == 5 && keys[SPACE_INDEX].width == 2);
   assert(!strcmp(keys[keys[SPACE_INDEX].moves[2]].values[0], "n"));
   board.selection = SPACE_INDEX;
   dispatch("left");
@@ -213,7 +213,7 @@ static void repeat_test(void) {
   assert(board.selection == START + 1);
   stick("right");
   assert(!*stick("repeat-cycle") && board.selection == START + 2);
-  board.selection = SPACE_INDEX - 4;
+  board.selection = SPACE_INDEX - 5;
   assert(!*stick("select") && !*stick("repeat-select") && board.mods == CTRL);
   assert(!repeatable(board.selection, "flick-se"));
   assert(!repeatable(board.selection, "flick-sw"));
