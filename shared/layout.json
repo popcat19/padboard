@@ -39,9 +39,9 @@
     [
       ["ctrl"],
       ["shift",{"sw":"caps"}],
-      ["alt"],
       ["tab",{"se":"hide"}],
       ["meta"],
+      ["alt"],
       ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},2],
       ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"}],
       ["backspace",{"ne":"delete"}],

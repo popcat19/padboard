@@ -85,7 +85,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     run("status")
     assert not ls.exists()
     run("cycle")
-    for _ in range(2):
+    for _ in range(3):
         run("left")
     hide = b"24000 -24000"
     client.send(hide)

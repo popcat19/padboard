@@ -13,7 +13,7 @@ The ten-column layout follows the inner columns of the Planck keymap. Flick to t
 | M and comma | # and backslash | ~ and pipe |
 | Period and slash | PgUp and PgDn | Home and End |
 
-Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a single quote or bottom right for a double quote. Flick comma, period or slash to the top left for `<`, `>` or `?`. The bottom row is Ctrl, Shift, Alt, Tab, Meta, Space (2 cells), Nav, Bksp, Enter. From Space, move left once for Meta or right once for Nav.
+Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a single quote or bottom right for a double quote. Flick comma, period or slash to the top left for `<`, `>` or `?`. The bottom row is Ctrl, Shift, Tab, Meta, Alt, Space (2 cells), Nav, Bksp, Enter. From Space, move left once for Alt or right once for Nav.
 
 - Q: top left backtick, bottom right tilde.
 - A: top left Esc, where the Planck has it.

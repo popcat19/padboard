@@ -23,7 +23,7 @@ public final class BoardTest {
                 }
             }
         }
-        board.selection = Layout.SPACE_INDEX - 3;
+        board.selection = Layout.SPACE_INDEX - 1;
         board.apply("select");
         board.apply("space");
         if (board.outputMods != Board.ALT || board.mods != 0) throw new AssertionError("Alt latch");
@@ -43,7 +43,7 @@ public final class BoardTest {
         board.selection = 0;
         expect(board.apply("flick-nw"), "`");
         if (board.outputMods != 0) throw new AssertionError("Shift changed backtick");
-        board.selection = Layout.SPACE_INDEX - 2;
+        board.selection = Layout.SPACE_INDEX - 3;
         expect(board.apply("select"), "tab");
         if (board.outputMods != Board.SHIFT) throw new AssertionError("Shift+Tab");
         board.selection = Layout.SPACE_INDEX - 4;
@@ -304,7 +304,7 @@ public final class BoardTest {
         board.selection = 2;
         board.apply("shift");
         board.jumpNav();
-        board.selection = Layout.SPACE_INDEX - 2;
+        board.selection = Layout.SPACE_INDEX - 3;
         expect(board.apply("flick-se"), "hide");
         board.open();
         if (board.selection != 2 || board.modifiers() != (Board.CTRL | Board.SHIFT))
@@ -331,11 +331,13 @@ public final class BoardTest {
         if (Layout.KEYS.length != 39) throw new AssertionError("thumb row");
         board.selection = Layout.SPACE_INDEX;
         board.apply("left");
+        expect(Layout.KEYS[board.selection].values[0], "alt");
+        board.apply("left");
         expect(Layout.KEYS[board.selection].values[0], "meta");
         board.apply("left");
         expect(board.apply("select"), "tab");
         expect(board.apply("flick-se"), "hide");
-        for (String name : new String[]{"alt", "shift", "ctrl"}) {
+        for (String name : new String[]{"shift", "ctrl"}) {
             board.apply("left");
             expect(Layout.KEYS[board.selection].values[0], name);
         }
@@ -427,7 +429,7 @@ public final class BoardTest {
         expect(board.stick(0.33f, 0), "");
         expect(board.apply(board.stick(0, 0)), "F5");
         expect(board.stick(0, 0), "");
-        board.selection = Layout.SPACE_INDEX - 1;
+        board.selection = Layout.SPACE_INDEX - 2;
         board.apply("select", true);
         board.selection = 0;
         expect(board.apply("select"), "q");
@@ -435,7 +437,7 @@ public final class BoardTest {
         expect(board.apply("space"), "space");
         expect(board.apply("backspace"), "backspace");
         if (board.mods != Board.META || board.outputMods != Board.META) throw new AssertionError("held");
-        board.selection = Layout.SPACE_INDEX - 1;
+        board.selection = Layout.SPACE_INDEX - 2;
         board.apply("select");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("toggle");
         board.selection = 0;
