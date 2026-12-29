@@ -297,6 +297,11 @@ static void feedback_test(void) {
 
 static void navigation_test(void) {
   board.selection = START;
+  // The D-pad sends arrows without Nav mode or moving the highlight.
+  assert(!strcmp(stick("cursorUp"), "cursorUp"));
+  assert(!strcmp(stick("repeat-cursorUp"), "cursorUp"));
+  assert(board.selection == START && !board.nav);
+  dispatch("release");
   int saved = board.saved;
   assert(!*left_stick("32767 0") && !caret_steps());
   stick("right");

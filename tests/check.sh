@@ -72,4 +72,18 @@ for record in '\001\004' '\001\004\001\000\000' '\002\004\001\000'; do
 	[[ $(./padboard select) == g ]]
 	./padboard hide
 done
+mode="$XDG_RUNTIME_DIR/mode"
+cat >"$mode" <<-EOF
+	#!$BASH
+	echo "\$1" >>"$mode.log"
+EOF
+chmod +x "$mode"
+PADBOARD_MODE_COMMAND="$mode" ./padboard show
+for _ in 1 2; do
+	./padboard comb
+	sleep 0.2
+done
+./padboard select >/dev/null
+./padboard hide
+[[ $(<"$mode.log") == $'point\ntype' ]]
 echo 'Headless dispatch, status and concurrent toggles passed'

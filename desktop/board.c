@@ -63,8 +63,7 @@ bool repeatable(int key, const char *action) {
     return false;
   const char *value = keys[key].values[slot];
   return *value && !modifier(value) && strcmp(value, "caps") &&
-         strcmp(value, "nav") && strcmp(value, "hide") &&
-         strcmp(value, "comb");
+         strcmp(value, "nav") && strcmp(value, "hide") && strcmp(value, "comb");
 }
 
 unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
@@ -366,14 +365,21 @@ void draw(unsigned char *data, int width, int height, double scale) {
            font, on);
     }
   }
-  const char *footer =
-      width < 660 ? "R3 Type  /  Start Nav  /  2x Close  /  Select LS"
-                  : "R3 Type   /   L3 Cycle   /   L2 Shift   /   R2 Enter   /  "
-                    " Start Nav   /   2x Start Close   /   Select LS";
-  if (board.selection == SPACE_INDEX)
-    footer = "R   5 across / 3 vertical   /   L3 Cycle";
-  if (board.combing)
-    footer = "LS   2 steps   /   Select Mouse   /   Start Nav";
+  const char *footer;
+  if (!board.combing)
+    footer = width < 660
+                 ? "POINT  /  A Click  /  X Right  /  RS Scroll  /  Select Type"
+                 : "POINT   /   A Click   /   X Right click   /   B Back   /   "
+                   "Y Forward   /   RS Scroll   /   Select Type";
+  else if (board.selection == SPACE_INDEX)
+    footer = "RS   5 across / 3 vertical   /   L3 Cycle";
+  else
+    footer =
+        width < 660
+            ? "TYPE  /  A Type  /  B Esc  /  X Alt  /  Y Ctrl  /  Select "
+              "Point"
+            : "TYPE   /   A Type   /   B Esc   /   X Alt   /   Y Ctrl   /  "
+              " Start Tab   /   L3 Cycle   /   Select Point";
   if (board.nav) {
     if (board.jumping)
       footer = board.combing ? "D-pad + LS Cursor   /   Start Return"

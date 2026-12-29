@@ -216,9 +216,10 @@ const char *stick(const char *packet) {
     }
     return repeat(board.remote_hold);
   }
-  static const char *const buttons[] = {"select",    "enter", "space",
-                                        "backspace", "left",  "right",
-                                        "up",        "down",  "escape"};
+  static const char *const buttons[] = {
+      "select",      "enter",    "space",     "backspace", "left",
+      "right",       "up",       "down",      "escape",    "cursorLeft",
+      "cursorRight", "cursorUp", "cursorDown"};
   for (size_t i = 0; i < sizeof(buttons) / sizeof(*buttons); i++) {
     if (strcmp(packet, buttons[i]))
       continue;

@@ -86,6 +86,19 @@ static int bind_local(struct sockaddr_un *path, int type) {
   }
   return fd;
 }
+// The command runs detached, so a slow notification cannot stall typing.
+static void announce_mode(void) {
+  static bool typing = true;
+  if (board.closed || typing == board.combing)
+    return;
+  typing = board.combing;
+  const char *command = getenv("PADBOARD_MODE_COMMAND");
+  if (!command || !*command || fork())
+    return;
+  close_range(3, ~0U, 0);
+  execlp(command, command, typing ? "type" : "point", (char *)NULL);
+  _exit(127);
+}
 static bool emit(const char *output) {
   play_haptic(take_feedback());
   // Socket lifetime is the capture signal. Closing it restores mouse routing
@@ -94,6 +107,7 @@ static bool emit(const char *output) {
     drop_comb();
   else if (comb_fd < 0 && (comb_fd = bind_local(&left, SOCK_DGRAM)) < 0)
     return false;
+  announce_mode();
   return headless ||
          ((!*output || type_key(output)) && update_overlay(false) >= 0);
 }
@@ -159,6 +173,7 @@ static int serve(int ready_fd) {
   sigaction(SIGTERM, &sa, NULL);
   sigaction(SIGHUP, &sa, NULL);
   sigaction(SIGINT, &sa, NULL);
+  signal(SIGCHLD, SIG_IGN);
   receiver = bind_local(&analog, SOCK_DGRAM);
   if (receiver < 0 || !emit("") || write(ready_fd, "1", 1) != 1)
     return 2;

@@ -18,7 +18,7 @@ Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a sin
 - Q: top left backtick, bottom right tilde.
 - A: top left Esc, where the Planck has it.
 - Shift: bottom left Caps.
-- Meta: bottom left Mouse, bottom right Hide. Mouse switches the left stick between D-pad and pointer, like one Select tap. It is highlighted in pointer mode and blank on Android.
+- Meta: bottom left Point, bottom right Hide. Point switches between Type and Point mode, like one Select tap. It is highlighted in Point mode and blank on Android.
 - Nav: swipe straight for arrows. Upper corners send Home and PgUp, lower corners End and PgDn. Tap to toggle D-pad cursor mode.
 - Bksp: top right Delete.
 
@@ -36,11 +36,28 @@ With a flake-only setup, use `nix-shell -I nixpkgs=flake:nixpkgs` and run the bu
 
 The executable needs a Wayland session with layer-shell and virtual-keyboard support, US XKB data and a private `XDG_RUNTIME_DIR`. Fredoka is preferred, with system fallback. Set `PADBOARD_OUTPUT` to a connector name such as `DSI-1` to pin the overlay to one screen. Set `PADBOARD_HEIGHT` to a percentage from 10 to 100 to span the full width at that share of the usable height, with keys and labels scaled to fit. Set `PADBOARD_HAPTIC` to the name of a rumble device, or `auto` for the first one found, to vibrate on touch presses, typed keys and modifier taps, with a stronger pulse for a lock. Repeats, highlight moves and held L2 stay silent. It is off by default and needs write access to the event device. All are read when the overlay opens. The bottom-anchored overlay uses keyboard interactivity NONE and an input region restricted to the panel. The focused application receives virtual US keyboard events. Compositor shortcuts still apply. Check the target before typing.
 
-With the desktop Kanata profile, double-tap Start within 200 ms to open or close Padboard. A single tap while hidden does nothing. While open, tap Start to jump to Nav and steer the caret with the D-pad. Tap again to restore the previous highlight and mode. The single tap waits for the double-tap window.
+The desktop Kanata profile gives the controller two modes. Padboard opens in Type mode, and Select switches between them.
 
-Padboard opens with left-stick D-pad mode on. Tap Select once to switch between pointer and D-pad. In D-pad mode, tilt one-third of the way for one step or reach 90% travel for two. Both steps are immediate. Each fires once per direction. Return to center to rearm or change axis. Crossing directly into the opposite direction works too. Nav sends arrow keys instead of moving the highlight. Double-tapping Select within 300 ms switches controller mouse mode.
+| Control | Type mode | Point mode |
+| --- | --- | --- |
+| Left stick | Move the highlight | Move the pointer |
+| Right stick | Flick the highlighted key | Scroll |
+| D-pad | Arrow keys | Arrow keys |
+| A | Type the highlighted key | Left click |
+| B | Escape | Mouse back |
+| X | Alt for the next key | Right click |
+| Y | Ctrl for the next key | Mouse forward |
+| L3 | Swap the two highlights | Focus the next screen |
+| R3 | Type the highlighted key | Middle click |
+| L1, R1 | Space, Backspace | Space, Backspace |
+| L2, R2 | Hold Shift, Enter | Hold Shift, Enter |
+| Start | Tab | Tab |
 
-R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks in pointer mode or controller mouse mode, and the right stick flicks. These mappings live outside this repo. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. On a key without a straight label, a straight flick picks the nearest labeled corner on that side. Release to send it from the original key. A short tap sends the center.
+In Type mode, tilt the left stick one-third of the way for one step or reach 90% travel for two. Both steps are immediate. Each fires once per direction. Return to center to rearm or change axis. Crossing directly into the opposite direction works too. Double-tapping Select within 300 ms switches controller mouse mode. These mappings live outside this repo.
+
+Set `PADBOARD_MODE_COMMAND` to a program to run it with `type` or `point` whenever the mode changes, for example to show a notification.
+
+For mouse or touch, press a key and drag at least 12 pixels toward an alternate. On a key without a straight label, a straight flick picks the nearest labeled corner on that side. Release to send it from the original key. A short tap sends the center.
 
 | Action | Behavior |
 | --- | --- |
@@ -59,7 +76,7 @@ R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks in pointer mode 
 
 ### Key repeat
 
-Hold for 400 ms to start repeating, then once every 72 ms. Controller buttons act immediately: R3 types, L1 inserts Space, R1 sends Backspace, R2 sends Enter and the D-pad moves the highlight or sends Nav arrows. L2 stays down as Shift. On desktop with Padboard visible, tap Y for Ctrl or B for Alt. The modifier applies to outside clicks and drags until the next Padboard output or a second tap. Press X for one Escape while Padboard is visible. X still right-clicks when hidden. L3, modifiers, X and toggles never repeat.
+Hold for 400 ms to start repeating, then once every 72 ms. Controller buttons act immediately. In Type mode, tap Y for Ctrl or X for Alt. The modifier applies to outside clicks and drags until the next Padboard output or a second tap. B sends one Escape. L3, modifiers, B, Start and toggles never repeat.
 
 For mouse, touch and right-stick flicks, release before 400 ms for one output. Hold the center or a labeled alternate to repeat it without another output on release. Moving into another corner restarts the delay. Dragging Space moves the caret by distance and does not auto-repeat. Modifier holds still lock at 600 ms.
 
@@ -81,7 +98,7 @@ On Space, comb left or right for five character steps or up or down for three li
 
 While combing is enabled, send left-stick samples to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.ls`. Use the same coordinates as the right stick. Suppress mouse motion when the socket accepts input, including when its queue is full. After the socket closes, wait for center before restoring pointer motion. Release, disconnect and hide turn combing off.
 
-For the right stick, send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. While visible, send `cycle` on L3, `select` on R3, `space` on LB, `backspace` on RB and `enter` on R2. Send `ctrl` on Y press, `alt` on B press and `escape` on X press. These actions neither repeat nor send a release packet. Send `shift-down` on L2 press and `shift-up` on release. L2 works independently of the Shift corner and remains held across multiple outputs. Send `up`, `down`, `left` or `right` for D-pad presses. Kanata sends `repeat-` followed by the original action for held buttons and directions. Padboard ignores `repeat-select` on non-typing keys. Use `probe` to check the socket without changing modifier state. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, radius 18000 starts a flick on the original key. A quick release below 9000 commits the peak direction once. Holding a direction repeats its alternate until release, with no extra output on centering. Five seconds without stick samples cancels the gesture as a safety timeout.
+For the right stick, send one ASCII `X Y` pair per AF_UNIX datagram to `$XDG_RUNTIME_DIR/padboard-$WAYLAND_DISPLAY-stick.sock`. Use a simple display basename, default `wayland-0`. Each axis ranges from -32767 to 32767, positive right and up. No newline or reply. While visible, send `cycle` on L3, `select` on R3, `space` on LB, `backspace` on RB and `enter` on R2. Send `select` on A press, `ctrl` on Y press, `alt` on X press and `escape` on B press. In Point mode, keep the sticks, face buttons and stick clicks for the mouse. These actions neither repeat nor send a release packet. Send `shift-down` on L2 press and `shift-up` on release. L2 works independently of the Shift corner and remains held across multiple outputs. Send `cursorUp`, `cursorDown`, `cursorLeft` or `cursorRight` for D-pad presses. `up`, `down`, `left` and `right` move the highlight instead. Kanata sends `repeat-` followed by the original action for held buttons and directions. Padboard ignores `repeat-select` on non-typing keys. Use `probe` to check the socket without changing modifier state. Send `release` on mode exit or disconnect. Both `release` and `reset` cancel pending gestures and clear held modifiers. Use `0 0` for ordinary stick centering. Treat absent or refused sockets as inactive. The receiver is created after overlay startup. Outside Space, radius 18000 starts a flick on the original key. A quick release below 9000 commits the peak direction once. Holding a direction repeats its alternate until release, with no extra output on centering. Five seconds without stick samples cancels the gesture as a safety timeout.
 
 ## Android
 
