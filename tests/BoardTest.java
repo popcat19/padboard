@@ -23,14 +23,14 @@ public final class BoardTest {
                 }
             }
         }
-        board.selection = Layout.SPACE_INDEX - 5;
-        board.apply("flick-nw");
+        board.selection = Layout.SPACE_INDEX - 3;
+        board.apply("select");
         board.apply("space");
         if (board.outputMods != Board.ALT || board.mods != 0) throw new AssertionError("Alt latch");
+        board.selection = Layout.SPACE_INDEX - 4;
         board.apply("flick-sw");
         if (!board.caps) throw new AssertionError("Caps");
         board.apply("flick-sw");
-        board.selection = Layout.SPACE_INDEX - 1;
         board.apply("select");
         board.apply("space");
         if (board.outputMods != Board.SHIFT || board.mods != 0) throw new AssertionError("Shift latch");
@@ -40,13 +40,13 @@ public final class BoardTest {
         board.selection = 19;
         expect(board.apply("flick-nw"), "'");
         if (board.outputMods != 0) throw new AssertionError("Shift changed quote");
-        board.selection = Layout.SPACE_INDEX - 3;
-        expect(board.apply("flick-ne"), "`");
+        board.selection = 0;
+        expect(board.apply("flick-nw"), "`");
         if (board.outputMods != 0) throw new AssertionError("Shift changed backtick");
-        board.apply("right");
+        board.selection = Layout.SPACE_INDEX - 2;
         expect(board.apply("select"), "tab");
         if (board.outputMods != Board.SHIFT) throw new AssertionError("Shift+Tab");
-        board.apply("right");
+        board.selection = Layout.SPACE_INDEX - 4;
         board.apply("select");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("Shift unlock");
     }
@@ -304,7 +304,7 @@ public final class BoardTest {
         board.selection = 2;
         board.apply("shift");
         board.jumpNav();
-        board.selection = Layout.SPACE_INDEX - 3;
+        board.selection = Layout.SPACE_INDEX - 2;
         expect(board.apply("flick-se"), "hide");
         board.open();
         if (board.selection != 2 || board.modifiers() != (Board.CTRL | Board.SHIFT))
@@ -331,24 +331,24 @@ public final class BoardTest {
         if (Layout.KEYS.length != 39) throw new AssertionError("thumb row");
         board.selection = Layout.SPACE_INDEX;
         board.apply("left");
-        expect(Layout.KEYS[board.selection].values[0], "shift");
-        board.apply("left");
-        expect(board.apply("select"), "tab");
-        board.apply("left");
-        expect(board.apply("select"), "escape");
-        expect(board.apply("flick-ne"), "`");
-        expect(board.apply("flick-sw"), "~");
-        expect(board.apply("flick-se"), "hide");
-        board.apply("left");
         expect(Layout.KEYS[board.selection].values[0], "meta");
         board.apply("left");
-        expect(Layout.KEYS[board.selection].values[0], "ctrl");
+        expect(board.apply("select"), "tab");
+        expect(board.apply("flick-se"), "hide");
+        for (String name : new String[]{"alt", "shift", "ctrl"}) {
+            board.apply("left");
+            expect(Layout.KEYS[board.selection].values[0], name);
+        }
         board.apply("left");
         expect(board.apply("select"), "enter");
         board.apply("left");
         expect(board.apply("select"), "backspace");
         expect(board.apply("flick-ne"), "delete");
+        board.selection = 10;
+        expect(board.apply("flick-nw"), "escape");
         board.selection = 0;
+        expect(board.apply("flick-nw"), "`");
+        expect(board.apply("flick-se"), "~");
         for (String column : new String[]{"qaz", "wsx", "edc", "rfv", "tgb", "yhn", "ujm", "ik,", "ol."}) {
             for (int row = 0; row < 3; row++) {
                 expect(board.apply("select"), column.substring(row, row + 1));
@@ -427,16 +427,16 @@ public final class BoardTest {
         expect(board.stick(0.33f, 0), "");
         expect(board.apply(board.stick(0, 0)), "F5");
         expect(board.stick(0, 0), "");
-        board.selection = Layout.SPACE_INDEX - 5;
-        board.apply("flick-se", true);
+        board.selection = Layout.SPACE_INDEX - 1;
+        board.apply("select", true);
         board.selection = 0;
         expect(board.apply("select"), "q");
         if (board.mods != Board.META || board.outputMods != Board.META) throw new AssertionError("Meta");
         expect(board.apply("space"), "space");
         expect(board.apply("backspace"), "backspace");
         if (board.mods != Board.META || board.outputMods != Board.META) throw new AssertionError("held");
-        board.selection = Layout.SPACE_INDEX - 5;
-        board.apply("flick-se");
+        board.selection = Layout.SPACE_INDEX - 1;
+        board.apply("select");
         if (board.mods != 0 || board.locks != 0) throw new AssertionError("toggle");
         board.selection = 0;
         for (String modifier : new String[]{"shift", "ctrl", "alt", "meta"}) {

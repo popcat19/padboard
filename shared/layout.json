@@ -1,7 +1,7 @@
 {
   "rows": [
     [
-      ["q",{"ne":"1","sw":"!"}],
+      ["q",{"nw":"`","ne":"1","sw":"!","se":"~"}],
       ["w",{"ne":"2","sw":"@"}],
       ["e",{"ne":"3","sw":"#"}],
       ["r",{"ne":"4","sw":"$"}],
@@ -13,7 +13,7 @@
       ["p",{"ne":"0","sw":")"}]
     ],
     [
-      ["a",{"ne":"F1","sw":"F1"}],
+      ["a",{"nw":"escape","ne":"F1","sw":"F1"}],
       ["s",{"ne":"F2","sw":"F2"}],
       ["d",{"ne":"F3","sw":"F3"}],
       ["f",{"ne":"F4","sw":"F4"}],
@@ -37,11 +37,11 @@
       ["/",{"nw":"?","ne":"pageDown","sw":"end"}]
     ],
     [
-      ["ctrl",{"nw":"alt","sw":"caps","se":"meta"}],
+      ["ctrl"],
+      ["shift",{"sw":"caps"}],
+      ["alt"],
+      ["tab",{"se":"hide"}],
       ["meta"],
-      ["escape",{"ne":"`","sw":"~","se":"hide"}],
-      ["tab"],
-      ["shift"],
       ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},2],
       ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"}],
       ["backspace",{"ne":"delete"}],
