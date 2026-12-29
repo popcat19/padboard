@@ -23,7 +23,7 @@ static const char *commands[] = {
     "tab",       "escape",     "delete",    "home",       "end",
     "pageUp",    "pageDown",   "cursorUp",  "cursorDown", "cycle",
     "release",   "lock-shift", "lock-ctrl", "lock-alt",   "lock-meta",
-    "jump-nav",  "comb",       "mouse"};
+    "jump-nav",  "comb"};
 static const char *flicks[] = {"select",   "flick-nw", "flick-ne",
                                "flick-sw", "flick-se", "flick-w",
                                "flick-e",  "flick-n",  "flick-s"};
@@ -64,7 +64,7 @@ bool repeatable(int key, const char *action) {
   const char *value = keys[key].values[slot];
   return *value && !modifier(value) && strcmp(value, "caps") &&
          strcmp(value, "nav") && strcmp(value, "hide") &&
-         strcmp(value, "mouse");
+         strcmp(value, "comb");
 }
 
 unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
@@ -72,7 +72,8 @@ unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
 static bool active(const char *name) {
   return (modifier(name) & modifiers()) ||
          (!strcmp(name, "caps") && board.caps) ||
-         (!strcmp(name, "nav") && board.nav);
+         (!strcmp(name, "nav") && board.nav) ||
+         (!strcmp(name, "comb") && !board.combing);
 }
 
 static const char *center(const Key *k, bool label) {
@@ -153,12 +154,6 @@ const char *activate(const char *action, bool long_press) {
     release_modifiers();
     return "";
   }
-  if (!strcmp(action, "comb")) {
-    cancel_holds();
-    cancel_stick();
-    set_combing(!board.combing);
-    return "";
-  }
   if (!strcmp(action, "jump-nav") || !strcmp(action, "cycle")) {
     cancel_stick();
     cancel_holds();
@@ -214,8 +209,10 @@ const char *activate(const char *action, bool long_press) {
     cancel_stick();
     cancel_holds();
     board.closed = true;
-  } else if (!strcmp(action, "mouse")) {
-    board.toggle_mouse = true;
+  } else if (!strcmp(action, "comb")) {
+    cancel_stick();
+    cancel_holds();
+    set_combing(!board.combing);
     board.feedback = TICK;
   } else if (!strcmp(action, "caps")) {
     board.caps = !board.caps;

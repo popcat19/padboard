@@ -8,7 +8,18 @@ public final class BoardTest {
         if (!actual.equals(expected)) throw new AssertionError(actual + " != " + expected);
     }
 
+    private static void straightFlicks() {
+        Key e = Layout.KEYS[2], q = Layout.KEYS[0], nav = Layout.KEYS[Layout.SPACE_INDEX + 1];
+        int[][] cases = {{0, -20, 2}, {-3, -20, 2}, {20, 3, 2}, {3, 20, 3}, {-20, -3, 3}, {-20, -20, 1}};
+        for (int[] c : cases) {
+            if (Board.flick(e, c[0], c[1], 12) != c[2]) throw new AssertionError("nearest corner");
+        }
+        if (Board.flick(q, -3, -20, 12) != 1 || Board.flick(q, 3, -20, 12) != 2) throw new AssertionError("near side");
+        if (Board.flick(nav, 0, -20, 12) != 7 || Board.flick(nav, -20, 0, 12) != 5) throw new AssertionError("arrows");
+    }
+
     private static void corners() {
+        straightFlicks();
         Board board = new Board();
         String[] raised = {"1 2 3 4 5 6 7 8 9 0", "F1 F2 F3 F4 F5 F6 - = [ ]", "F7 F8 F9 F10 F11 F12 # \\ pageUp pageDown"};
         String[] lowered = {"! @ # $ % ^ & * ( )", "F1 F2 F3 F4 F5 F6 _ + { }", "F7 F8 F9 F10 F11 F12 ~ | home end"};
@@ -17,7 +28,7 @@ public final class BoardTest {
                 board.selection = row * 10 + col;
                 for (int dy : new int[]{-1, 1}) {
                     String output = (dy < 0 ? raised : lowered)[row].split(" ")[col];
-                    expect(board.apply(Board.FLICKS[Board.flick(-dy * 15, dy * 15, 12)]), output);
+                    expect(board.apply(Board.FLICKS[Board.flick(Layout.KEYS[board.selection], -dy * 15, dy * 15, 12)]), output);
                     expect(board.stick(-dy, dy), "");
                     expect(board.apply(board.stick(0, 0)), output);
                 }
@@ -422,7 +433,7 @@ public final class BoardTest {
         expect(board.stick(0, 0), "");
         board.apply("cycle");
         expect(board.apply("select"), "g");
-        expect(board.apply(Board.FLICKS[Board.flick(4, 3, 12)]), "g");
+        expect(board.apply(Board.FLICKS[Board.flick(Layout.KEYS[board.selection], 4, 3, 12)]), "g");
         expect(board.stick(1, 0), "");
         expect(board.stick(0.75f, -0.75f), "");
         expect(board.stick(0.33f, 0), "");

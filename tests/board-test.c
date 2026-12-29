@@ -153,7 +153,7 @@ static void grid_test(void) {
   int dx[] = {-1, 1, -1, 1, -1, 1, 0, 0};
   int dy[] = {1, 1, -1, -1, 0, 0, 1, -1};
   for (int i = 0; i < 8; i++)
-    assert(!strcmp(dispatch(flick(dx[i], dy[i])), outputs[i]));
+    assert(!strcmp(dispatch(flick(board.selection, dx[i], dy[i])), outputs[i]));
   dispatch("left");
   assert(board.selection == SPACE_INDEX);
   board.selection = START;
@@ -224,8 +224,18 @@ static void repeat_test(void) {
   assert(!repeatable(SPACE_INDEX - 2, "flick-se"));
   assert(!repeatable(SPACE_INDEX - 2, "flick-sw"));
   board.selection = SPACE_INDEX - 2;
-  assert(!*dispatch("flick-sw") && board.toggle_mouse && !board.closed);
-  board.toggle_mouse = false;
+  set_combing(true);
+  assert(!*dispatch("flick-sw") && !board.combing && !board.closed);
+  assert(!*dispatch("flick-sw") && board.combing);
+  set_combing(false);
+  assert(!strcmp(flick(2, 0, 20), "flick-ne"));
+  assert(!strcmp(flick(2, -3, 20), "flick-ne"));
+  assert(!strcmp(flick(2, 20, -3), "flick-ne"));
+  assert(!strcmp(flick(2, 3, -20), "flick-sw"));
+  assert(!strcmp(flick(2, -20, 3), "flick-sw"));
+  assert(!strcmp(flick(2, -20, 20), "flick-nw"));
+  assert(!strcmp(flick(0, -3, 20), "flick-nw"));
+  assert(!strcmp(flick(0, 3, 20), "flick-ne"));
   board.selection = SPACE_INDEX - 5;
   assert(!repeatable(START, "flick-n"));
   dispatch("release");

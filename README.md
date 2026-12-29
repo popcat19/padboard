@@ -18,7 +18,7 @@ Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a sin
 - Q: top left backtick, bottom right tilde.
 - A: top left Esc, where the Planck has it.
 - Shift: bottom left Caps.
-- Meta: bottom left Mouse, bottom right Hide. Mouse runs the shell command in `PADBOARD_MOUSE_COMMAND`, which should toggle controller mouse mode. It does nothing when unset and is blank on Android.
+- Meta: bottom left Mouse, bottom right Hide. Mouse switches the left stick between D-pad and pointer, like one Select tap. It is highlighted in pointer mode and blank on Android.
 - Nav: swipe straight for arrows. Upper corners send Home and PgUp, lower corners End and PgDn. Tap to toggle D-pad cursor mode.
 - Bksp: top right Delete.
 
@@ -40,7 +40,7 @@ With the desktop Kanata profile, double-tap Start within 200 ms to open or close
 
 Padboard opens with left-stick D-pad mode on. Tap Select once to switch between pointer and D-pad. In D-pad mode, tilt one-third of the way for one step or reach 90% travel for two. Both steps are immediate. Each fires once per direction. Return to center to rearm or change axis. Crossing directly into the opposite direction works too. Nav sends arrow keys instead of moving the highlight. Double-tapping Select within 300 ms switches controller mouse mode.
 
-R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right stick flicks. These mappings live outside this repo. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. Release to send it from the original key. A short tap sends the center.
+R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks in pointer mode or controller mouse mode, and the right stick flicks. These mappings live outside this repo. For mouse or touch, press a key and drag at least 12 pixels toward an alternate. On a key without a straight label, a straight flick picks the nearest labeled corner on that side. Release to send it from the original key. A short tap sends the center.
 
 | Action | Behavior |
 | --- | --- |
@@ -55,7 +55,6 @@ R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right st
 | `lock-shift`, `lock-ctrl`, `lock-alt`, `lock-meta` | Lock until the same modifier is tapped again. |
 | `release` | Clear modifiers and stop stick capture and repeats without hiding. |
 | `caps`, `nav` | Toggle caps or D-pad cursor navigation. |
-| `mouse` | Run `PADBOARD_MOUSE_COMMAND`. |
 | `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
 
 ### Key repeat

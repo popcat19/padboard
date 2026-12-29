@@ -321,10 +321,21 @@ final class Board {
         return s.length() == 1 && caps != ((mods & SHIFT) != 0) ? s.toUpperCase(Locale.ROOT) : s;
     }
 
-    static int flick(float x, float y, float threshold) {
+    static int flick(Key key, float x, float y, float threshold) {
         if (Math.hypot(x, y) < threshold) return 0;
-        if (Math.abs(x) < Math.abs(y) * 0.41f) return y < 0 ? 7 : 8;
-        if (Math.abs(y) < Math.abs(x) * 0.41f) return x < 0 ? 5 : 6;
+        if (Math.abs(x) < Math.abs(y) * 0.41f) {
+            int straight = y < 0 ? 7 : 8;
+            if (!key.values[straight].isEmpty()) return straight;
+            // Without a straight label, take the nearest labeled corner on that side.
+            int left = y < 0 ? 1 : 3, near = left + (x < 0 ? 0 : 1), far = left + (x < 0 ? 1 : 0);
+            return key.values[near].isEmpty() && !key.values[far].isEmpty() ? far : near;
+        }
+        if (Math.abs(y) < Math.abs(x) * 0.41f) {
+            int straight = x < 0 ? 5 : 6;
+            if (!key.values[straight].isEmpty()) return straight;
+            int top = x < 0 ? 1 : 2, near = top + (y < 0 ? 0 : 2), far = top + (y < 0 ? 2 : 0);
+            return key.values[near].isEmpty() && !key.values[far].isEmpty() ? far : near;
+        }
         if (x < 0) return y < 0 ? 1 : 3;
         return y < 0 ? 2 : 4;
     }
@@ -362,7 +373,7 @@ final class Board {
         }
         if (magnitude >= 0.30f) {
             if (peak == 0) origin = selection;
-            int next = flick(x, y, 0);
+            int next = flick(Layout.KEYS[origin], x, y, 0);
             if (preview != next) {
                 if (preview != 0 && time - flickStarted >= DELAY) {
                     peakDirection = preview;

@@ -20,7 +20,7 @@ enum { SHIFT = 1, CTRL = 2, ALT = 4, META = 8 };
 typedef struct {
   int selection, saved, hover, pressed, origin;
   bool caps, nav, closed, dirty, shift_held;
-  bool jumping, previous_nav, combing, toggle_mouse;
+  bool jumping, previous_nav, combing;
   int previous_key;
   unsigned mods, locks, output_mods;
   const char *preview, *drag, *remote_hold;
@@ -48,7 +48,7 @@ void cancel_holds(void);
 void release_modifiers(void);
 void restore_board(unsigned key, unsigned mods, unsigned locks);
 void close_overlay(void);
-const char *flick(double x, double y);
+const char *flick(int key, double x, double y);
 const char *stick(const char *packet);
 const char *left_stick(const char *packet);
 void set_combing(bool enabled);

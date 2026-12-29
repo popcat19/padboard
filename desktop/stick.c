@@ -130,11 +130,22 @@ void cancel_stick(void) {
   reset();
 }
 
-const char *flick(double x, double y) {
-  if (fabs(x) * 100 < fabs(y) * 41)
-    return y > 0 ? "flick-n" : "flick-s";
-  if (fabs(y) * 100 < fabs(x) * 41)
-    return x > 0 ? "flick-e" : "flick-w";
+const char *flick(int key, double x, double y) {
+  const char *const *value = keys[key].values;
+  if (fabs(x) * 100 < fabs(y) * 41) {
+    if (*value[y > 0 ? 7 : 8])
+      return y > 0 ? "flick-n" : "flick-s";
+    // Without a straight label, take the nearest labeled corner on that side.
+    int left = y > 0 ? 1 : 3;
+    if (!*value[left + (x >= 0)] && *value[left + (x < 0)])
+      x = x < 0 ? 1 : -1;
+  } else if (fabs(y) * 100 < fabs(x) * 41) {
+    if (*value[x > 0 ? 6 : 5])
+      return x > 0 ? "flick-e" : "flick-w";
+    int top = x < 0 ? 1 : 2;
+    if (!*value[top + 2 * (y <= 0)] && *value[top + 2 * (y > 0)])
+      y = y > 0 ? -1 : 1;
+  }
   if (x < 0)
     return y > 0 ? "flick-nw" : "flick-sw";
   return y > 0 ? "flick-ne" : "flick-se";
@@ -267,7 +278,7 @@ const char *stick(const char *packet) {
       cancel_holds();
     }
     // Preserve the peak for quick flicks, but follow a held turn below it.
-    const char *next = flick(x, y);
+    const char *next = flick(board.origin, x, y);
     if (!board.preview || strcmp(board.preview, next)) {
       // Recentring can arrive as two axis events. Keep the held direction
       // and its lock time through that brief intermediate direction.

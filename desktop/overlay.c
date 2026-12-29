@@ -225,7 +225,7 @@ static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
     }
     return;
   }
-  const char *next = dx * dx + dy * dy >= 12 * 12 ? flick(dx, dy) : NULL;
+  const char *next = dx * dx + dy * dy >= 12 * 12 ? flick(board.pressed, dx, dy) : NULL;
   if (next != board.drag) {
     pressed_at = millis();
     board.drag = next;

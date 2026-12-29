@@ -231,7 +231,7 @@ final class Keyboard extends View {
             }
             dragSpace(event.getX(index), event.getY(index));
         } else {
-            int next = Board.flick(dx, dy, 12 * dp);
+            int next = Board.flick(Layout.KEYS[pressed], dx, dy, 12 * dp);
             if (next != gesture) preview(next, event.getEventTime());
         }
         if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
