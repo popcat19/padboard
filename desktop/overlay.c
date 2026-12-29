@@ -93,7 +93,9 @@ void close_overlay(void) {
     sync_keys(0);
     mask(0);
     zwp_virtual_keyboard_v1_destroy(keyboard);
-    flush_display();
+    // The compositor drops unread requests once the socket closes, which would
+    // leave a latched modifier held for every later key.
+    wl_display_roundtrip(display);
   }
   wl_display_disconnect(display);
 }
