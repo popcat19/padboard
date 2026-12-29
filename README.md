@@ -18,7 +18,7 @@ Tap colon for **:** or Shift it for **;**. Flick colon to the top left for a sin
 - Q: top left backtick, bottom right tilde.
 - A: top left Esc, where the Planck has it.
 - Shift: bottom left Caps.
-- Tab: bottom right Hide.
+- Meta: bottom left Mouse, bottom right Hide. Mouse runs the shell command in `PADBOARD_MOUSE_COMMAND`, which should toggle controller mouse mode. It does nothing when unset and is blank on Android.
 - Nav: swipe straight for arrows. Upper corners send Home and PgUp, lower corners End and PgDn. Tap to toggle D-pad cursor mode.
 - Bksp: top right Delete.
 
@@ -55,6 +55,7 @@ R3 selects, L3 cycles, L2 holds Shift, R2 sends Enter, A clicks and the right st
 | `lock-shift`, `lock-ctrl`, `lock-alt`, `lock-meta` | Lock until the same modifier is tapped again. |
 | `release` | Clear modifiers and stop stick capture and repeats without hiding. |
 | `caps`, `nav` | Toggle caps or D-pad cursor navigation. |
+| `mouse` | Run `PADBOARD_MOUSE_COMMAND`. |
 | `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
 
 ### Key repeat
@@ -94,7 +95,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 Output: `build/padboard-debug.apk`, package `wine.dawn.padboard`, minimum Android 8. The local debug key stays under `build/android/`. Preserve it for same-signature updates. This IME has no launcher activity. Once installed, enable Padboard under Settings → Keyboard → On-screen keyboard, then choose it in the system input-method picker.
 
-Tap for center, swipe toward a printed alternate and release, or hold either to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Ctrl to the bottom right for **Meta/Super**. Flick Esc to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
+Tap for center, swipe toward a printed alternate and release, or hold either to repeat. The view tracks one touch at a time. Choose Ctrl then a letter for a shortcut. Flick Meta to the bottom right to hide. Drag Space along either axis to move the cursor. The navigation key has arrow directions and Home, Page Up, End and Page Down corners. Tap it to toggle D-pad cursor mode.
 
 Gamepad while visible: D-pad or left stick moves, A or R3 selects, L3 cycles, L2 holds Shift, R2 sends a literal Enter key event, X deletes, Y inserts a space, B hides, LB/L1 inserts Space, RB/R1 sends Backspace. Tap Start for Nav and return. Double-tap within 200 ms to hide or show the IME. Android must deliver the taps to the IME, which some apps prevent while hidden. The left stick defaults to combing on every open, with its first step at one-third travel. Tap Select to switch to normal repeating movement. Center the stick to rearm. Partial returns do not repeat steps. Reopening restores the highlighted key and latched or locked modifiers. Switching text fields or apps keeps the key and clears modifiers. Right stick previews, then repeats on hold or commits on quick release when Android forwards joystick events (Z/RZ). Controller motion delivery and shortcut handling vary by device and editor. IME Meta events are sent to the editor, not privileged system shortcuts.
 

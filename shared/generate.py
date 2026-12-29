@@ -66,6 +66,9 @@ for index, (x, row, width, values, labels) in enumerate(keys):
     args = f"{x}, {row}, {width}, "
     moves = array(neighbors(index))
     c.append("{" + args + array(values) + ", " + array(labels) + ", " + moves + "},")
+    # Android has no controller mouse mode to toggle.
+    labels = ["" if v == "mouse" else s for v, s in zip(values, labels)]
+    values = ["" if v == "mouse" else v for v in values]
     java.append(
         "new Key("
         + args

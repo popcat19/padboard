@@ -17,6 +17,7 @@ export PADBOARD_HEADLESS=1
 XDG_RUNTIME_DIR=$(mktemp -d "$TMPDIR/test.XXXXXX")
 export XDG_RUNTIME_DIR
 trap './padboard hide; rm -rf "$XDG_RUNTIME_DIR"' EXIT
+export PADBOARD_MOUSE_COMMAND='echo x >>"$XDG_RUNTIME_DIR/mouse"'
 hidden() {
 	local code=0
 	./padboard status >"$XDG_RUNTIME_DIR/state" || code=$?
@@ -63,6 +64,9 @@ hidden
 ./padboard show
 [[ $(./padboard select) == T ]]
 [[ $(./padboard select) == t ]]
+./padboard mouse
+for _ in {1..50}; do [[ ! -e $XDG_RUNTIME_DIR/mouse ]] || break; sleep 0.02; done
+[[ $(<"$XDG_RUNTIME_DIR/mouse") == x && $(./padboard status) == shown ]]
 ./padboard hide
 seq 8 | xargs -P4 -n1 bash -c './padboard toggle'
 hidden

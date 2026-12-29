@@ -39,8 +39,8 @@
     [
       ["ctrl"],
       ["shift",{"sw":"caps"}],
-      ["tab",{"se":"hide"}],
-      ["meta"],
+      ["tab"],
+      ["meta",{"sw":"mouse","se":"hide"}],
       ["alt"],
       ["space",{"w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"},2],
       ["nav",{"nw":"home","ne":"pageUp","sw":"end","se":"pageDown","w":"cursorLeft","e":"cursorRight","n":"cursorUp","s":"cursorDown"}],
@@ -74,6 +74,7 @@
     "meta": "Meta",
     "alt": "Alt",
     "hide": "Hide",
+    "mouse": "Mouse",
     "space": "Space",
     "cursorLeft": "Left",
     "cursorRight": "Right",

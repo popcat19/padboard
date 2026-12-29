@@ -221,7 +221,12 @@ static void repeat_test(void) {
   assert(!repeatable(board.selection, "flick-se"));
   assert(!repeatable(SPACE_INDEX - 4, "flick-sw"));
   assert(!repeatable(SPACE_INDEX - 2, "select"));
-  assert(!repeatable(SPACE_INDEX - 3, "flick-se"));
+  assert(!repeatable(SPACE_INDEX - 2, "flick-se"));
+  assert(!repeatable(SPACE_INDEX - 2, "flick-sw"));
+  board.selection = SPACE_INDEX - 2;
+  assert(!*dispatch("flick-sw") && board.toggle_mouse && !board.closed);
+  board.toggle_mouse = false;
+  board.selection = SPACE_INDEX - 5;
   assert(!repeatable(START, "flick-n"));
   dispatch("release");
   board.selection = SPACE_INDEX + 1;

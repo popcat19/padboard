@@ -85,7 +85,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
     run("status")
     assert not ls.exists()
     run("cycle")
-    for _ in range(3):
+    for _ in range(2):
         run("left")
     hide = b"24000 -24000"
     client.send(hide)
@@ -105,9 +105,10 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
             break
         time.sleep(0.01)
     else:
-        raise AssertionError("Tab southeast did not hide the keyboard")
+        raise AssertionError("Meta southeast did not hide the keyboard")
     run("show")
     assert ls.is_socket()
+    run("left")
     assert run("select") == "tab"
     for action in ("cycle", "up", "left", "up"):
         run(action)

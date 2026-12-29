@@ -23,7 +23,7 @@ static const char *commands[] = {
     "tab",       "escape",     "delete",    "home",       "end",
     "pageUp",    "pageDown",   "cursorUp",  "cursorDown", "cycle",
     "release",   "lock-shift", "lock-ctrl", "lock-alt",   "lock-meta",
-    "jump-nav",  "comb"};
+    "jump-nav",  "comb",       "mouse"};
 static const char *flicks[] = {"select",   "flick-nw", "flick-ne",
                                "flick-sw", "flick-se", "flick-w",
                                "flick-e",  "flick-n",  "flick-s"};
@@ -63,7 +63,8 @@ bool repeatable(int key, const char *action) {
     return false;
   const char *value = keys[key].values[slot];
   return *value && !modifier(value) && strcmp(value, "caps") &&
-         strcmp(value, "nav") && strcmp(value, "hide");
+         strcmp(value, "nav") && strcmp(value, "hide") &&
+         strcmp(value, "mouse");
 }
 
 unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
@@ -213,6 +214,9 @@ const char *activate(const char *action, bool long_press) {
     cancel_stick();
     cancel_holds();
     board.closed = true;
+  } else if (!strcmp(action, "mouse")) {
+    board.toggle_mouse = true;
+    board.feedback = TICK;
   } else if (!strcmp(action, "caps")) {
     board.caps = !board.caps;
     board.feedback = TICK;

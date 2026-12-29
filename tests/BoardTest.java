@@ -304,7 +304,7 @@ public final class BoardTest {
         board.selection = 2;
         board.apply("shift");
         board.jumpNav();
-        board.selection = Layout.SPACE_INDEX - 3;
+        board.selection = Layout.SPACE_INDEX - 2;
         expect(board.apply("flick-se"), "hide");
         board.open();
         if (board.selection != 2 || board.modifiers() != (Board.CTRL | Board.SHIFT))
@@ -336,7 +336,6 @@ public final class BoardTest {
         expect(Layout.KEYS[board.selection].values[0], "meta");
         board.apply("left");
         expect(board.apply("select"), "tab");
-        expect(board.apply("flick-se"), "hide");
         for (String name : new String[]{"shift", "ctrl"}) {
             board.apply("left");
             expect(Layout.KEYS[board.selection].values[0], name);

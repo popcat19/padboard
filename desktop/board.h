@@ -20,7 +20,7 @@ enum { SHIFT = 1, CTRL = 2, ALT = 4, META = 8 };
 typedef struct {
   int selection, saved, hover, pressed, origin;
   bool caps, nav, closed, dirty, shift_held;
-  bool jumping, previous_nav, combing;
+  bool jumping, previous_nav, combing, toggle_mouse;
   int previous_key;
   unsigned mods, locks, output_mods;
   const char *preview, *drag, *remote_hold;

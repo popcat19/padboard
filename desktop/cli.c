@@ -135,6 +135,26 @@ static bool read_stick(int fd) {
       return false;
   return true;
 }
+// The controller mapper owns mouse mode, so its command arrives from outside.
+static void toggle_mouse(void) {
+  const char *command = getenv("PADBOARD_MOUSE_COMMAND");
+  if (!command || !*command)
+    return;
+  pid_t child = fork();
+  if (child < 0)
+    return;
+  if (!child) {
+    // Orphan the command so the keyboard never has to reap it.
+    if (fork())
+      _exit(0);
+    // An inherited socket would make a closed keyboard look visible.
+    close_range(3, ~0U, 0);
+    execl("/bin/sh", "sh", "-c", command, (char *)NULL);
+    _exit(127);
+  }
+  while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {
+  }
+}
 static int serve(int ready_fd) {
   if (setsid() < 0)
     return 2;
@@ -170,6 +190,10 @@ static int serve(int ready_fd) {
   struct timespec last;
   clock_gettime(CLOCK_MONOTONIC, &last);
   while (!board.closed && !stopping) {
+    if (board.toggle_mouse) {
+      board.toggle_mouse = false;
+      toggle_mouse();
+    }
     int timeout = stick_timeout();
     int repeat = repeat_timeout(now_ms());
     if (repeat >= 0 && (timeout < 0 || repeat < timeout))
@@ -273,7 +297,7 @@ int main(int argc, char **argv) {
           "toggle|show|hide|release|lock-{shift,ctrl,alt,meta}|status|up|down|"
           "left|"
           "right|cycle|select|flick-{nw,ne,sw,se,n,s,w,e}|shift|ctrl|alt|"
-          "meta|nav|jump-nav|comb|caps|backspace|space|"
+          "meta|nav|jump-nav|comb|mouse|caps|backspace|space|"
           "enter|tab|escape|delete|home|end|pageUp|pageDown|cursor{Left,Right,"
           "Up,Down}\n",
           stderr);
