@@ -78,7 +78,7 @@ For mouse or touch, press a key and drag at least 12 pixels toward an alternate.
 
 Hold for 400 ms to start repeating, then once every 72 ms. Controller buttons act immediately. In Type mode, tap Y for Ctrl or X for Alt. The modifier applies to outside clicks and drags until the next Padboard output or a second tap. B sends one Escape. L3, modifiers, B, Start and toggles never repeat.
 
-For mouse, touch and right-stick flicks, release before 400 ms for one output. Hold the center or a labeled alternate to repeat it without another output on release. Moving into another corner restarts the delay. Dragging Space moves the caret by distance and does not auto-repeat. On Android and the right stick, modifier holds still lock at 600 ms.
+For mouse, touch and right-stick flicks, release before 400 ms for one output. Hold the center or a labeled alternate to repeat it without another output on release. Moving into another corner restarts the delay. Dragging Space moves the caret and does not auto-repeat. On Android and the right stick, modifier holds still lock at 600 ms.
 
 ### Held modifiers
 
@@ -100,7 +100,9 @@ Flick Meta to the upper right, or run `./padboard slide`, to switch slide mode o
 
 The filled highlight starts on G. The outlined highlight starts on Space. L3 swaps them, preserving each position while the keyboard is open. Move either highlight to any key when active. Cycling during a stick gesture cancels it until the stick returns to center.
 
-On Space, comb left or right for five character steps or up or down for three line steps. The first step locks the axis until centered. Returning inward is silent. Pull back from the horizontal rim to 60%, then push out again for two more steps. Each threshold rearms 3% below its crossing. Crossing center reverses direction. Holding or releasing adds no steps. Touch and pointer drags measure from the press point. Tap for a space.
+On Space, comb left or right for five character steps or up or down for three line steps. The first step locks the axis until centered. Returning inward is silent. Pull back from the horizontal rim to 60%, then push out again for two more steps. Each threshold rearms 3% below its crossing. Crossing center reverses direction. Holding or releasing adds no steps. Android touch drags measure from the press point.
+
+On desktop, touch and mouse swipes on Space work like [Unexpected Keyboard's space bar](https://github.com/Julow/Unexpected-Keyboard/blob/7bfebd2e63b06905f575e5970a1cfe1990055688/srcs/juloo.keyboard2/Pointers.java#L580-L685) instead. A short swipe moves the caret one step. Keep going and the caret follows your finger, faster when you move faster and backward when you reverse. Vertical swipes run at half speed, and Ctrl slows horizontal ones to a quarter. Latched modifiers stay latched, so Shift can extend a selection over several swipes. Other fingers are ignored until you lift. Tap for a space. The sticks still comb in steps.
 
 ### Right-stick transport
 

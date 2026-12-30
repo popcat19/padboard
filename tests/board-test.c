@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static char sent[256];
+static char sent[4096];
 static void record(char kind, const char *text) {
   size_t used = strlen(sent);
   snprintf(sent + used, sizeof(sent) - used, "%c%s ", kind, text);
@@ -160,6 +160,69 @@ static void touch_hold_test(void) {
   touch_up(1, 9600);
   expect("");
   clear_touches();
+  board.selection = START;
+}
+
+static void space_swipe_test(void) {
+  dispatch("release");
+  *sent = 0;
+  // Drift still types a space.
+  touch_start(1, "space", 0);
+  touch_drag(1, "space", 30, 5, 50);
+  touch_up(1, 80);
+  expect("=space ");
+  // A short swipe moves once, however long the finger rests.
+  touch_start(1, "space", 100);
+  touch_drag(1, "space", -50, 0, 120);
+  touch_drag(1, "space", -100, 0, 140);
+  assert(repeat_timeout(140) == -1);
+  touch_up(1, 900);
+  expect("=cursorLeft ");
+  // A long swipe follows the finger and reverses with it.
+  touch_start(1, "space", 1000);
+  for (int i = 1; i <= 30; i++)
+    touch_drag(1, "space", i * 10, 0, 1000 + i * 40);
+  assert(strstr(sent, "=cursorRight =cursorRight =cursorRight "));
+  assert(!strstr(sent, "Left") && !strstr(sent, "space"));
+  *sent = 0;
+  for (int i = 29; i >= 0; i--)
+    touch_drag(1, "space", i * 10, 0, 2200 + (30 - i) * 40);
+  assert(strstr(sent, "=cursorLeft =cursorLeft ") && !strstr(sent, "Right"));
+  // Another finger landing during the swipe does nothing.
+  *sent = 0;
+  touch_start(2, "a", 3500);
+  touch_up(2, 3520);
+  touch_up(1, 3540);
+  expect("");
+  // Faster fingers cover more text over the same distance.
+  size_t length[2];
+  for (int fast = 0; fast < 2; fast++) {
+    touch_start(1, "space", 4000);
+    for (int i = 1; i <= 20; i++)
+      touch_drag(1, "space", i * 10, 0, 4000 + i * (fast ? 4 : 60));
+    touch_drag(1, "space", 201, 0, fast ? 4120 : 5300);
+    touch_up(1, 5400);
+    length[fast] = strlen(sent);
+    *sent = 0;
+  }
+  assert(length[1] > length[0]);
+  // Vertical swipes keep their axis.
+  touch_start(1, "space", 6000);
+  touch_drag(1, "space", 5, -50, 6020);
+  touch_drag(1, "space", 60, -60, 6040);
+  touch_up(1, 6060);
+  expect("=cursorUp ");
+  // A latched modifier applies to every step and stays latched.
+  dispatch("ctrl");
+  touch_start(1, "space", 7000);
+  touch_drag(1, "space", 50, 0, 7020);
+  touch_up(1, 7040);
+  touch_start(1, "space", 7100);
+  touch_drag(1, "space", 50, 0, 7120);
+  touch_up(1, 7140);
+  assert(modifiers() == CTRL);
+  expect("=C-cursorRight =C-cursorRight ");
+  dispatch("release");
   board.selection = START;
 }
 
@@ -586,6 +649,7 @@ int main(void) {
   controller_escape_test();
   repeat_test();
   touch_hold_test();
+  space_swipe_test();
   slide_test();
   feedback_test();
   navigation_test();

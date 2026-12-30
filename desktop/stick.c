@@ -50,11 +50,12 @@ static int sample(Comb *state, double x, double y, double horizontal,
   return after > before ? sign * (after - before) : 0;
 }
 
-int comb(Comb *state, double x, double y, double horizontal, double vertical) {
+static int comb(Comb *state, double x, double y, double horizontal,
+                double vertical) {
   return sample(state, x, y, horizontal, vertical, false);
 }
 
-const char *caret_action(const Comb *state, int delta) {
+static const char *caret_action(const Comb *state, int delta) {
   if (!delta)
     return "";
   if (state->axis == VERTICAL)

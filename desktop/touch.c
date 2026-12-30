@@ -2,6 +2,7 @@
 // held keys.
 #include "board.h"
 #include "layout.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,14 +10,20 @@
 enum { HOLD = 250, FINGERS = 10 };
 
 typedef struct {
-  bool down, dead, combed, caps, slide;
+  bool active, tracking, vertical;
+  double x, y, speed, distance;
+  int64_t moved, sent;
+} Caret;
+
+typedef struct {
+  bool down, dead, caps, slide;
   int id, key, code;
   unsigned mod, mods;
   double x, y;
   int64_t since;
   const char *drag;
   Repeat repeat;
-  Comb comb;
+  Caret caret;
 } Finger;
 
 static Finger fingers[FINGERS];
@@ -128,7 +135,7 @@ static void arm(Finger *f, int64_t now) {
 }
 
 static void commit(Finger *f) {
-  if (f->combed || f->repeat.fired)
+  if (f->caret.active || f->repeat.fired)
     return;
   select_key(f->key);
   // A modifier held at press time still applies if it lifts first.
@@ -140,13 +147,21 @@ static void commit(Finger *f) {
     type_key(text);
 }
 
+static bool swiping(void) {
+  for (int i = 0; i < FINGERS; i++)
+    if (fingers[i].down && !fingers[i].dead && fingers[i].caret.active)
+      return true;
+  return false;
+}
+
 void touch_down(int id, double x, double y, int64_t now) {
   int key = hit(x, y, area_width, area_height);
   Finger *f = NULL;
   for (int i = 0; i < FINGERS && !f; i++)
     if (!fingers[i].down)
       f = &fingers[i];
-  if (key < 0 || !f || find(id))
+  // A finger resting beside a swipe would otherwise type.
+  if (key < 0 || !f || find(id) || swiping())
     return;
   cancel_stick();
   cancel_buttons();
@@ -176,19 +191,70 @@ void touch_down(int id, double x, double y, int64_t now) {
   play_haptic(TICK);
 }
 
-static void comb_space(Finger *f, double dx, double dy) {
-  int delta =
-      comb(&f->comb, dx, -dy, space_travel(area_width, area_height), 36);
-  if (!delta)
-    return;
-  f->combed = true;
-  f->repeat.due = 0;
+// Latched modifiers survive, so a selection can continue over several swipes.
+static void move_caret(Finger *f, int steps) {
   leave_nav();
   board.selection = f->key;
-  const char *action = caret_action(&f->comb, delta);
-  for (int i = 0; i < abs(delta); i++)
-    type_key(dispatch(action));
-  play_haptic(take_feedback());
+  const char *action = f->caret.vertical
+                           ? (steps < 0 ? "cursorUp" : "cursorDown")
+                           : (steps < 0 ? "cursorLeft" : "cursorRight");
+  unsigned latched = board.mods;
+  for (int i = 0; i < abs(steps); i++) {
+    const char *text = dispatch(action);
+    board.mods = latched;
+    type_key(text);
+  }
+  take_feedback();
+  if (f->caret.speed <= 1.5)
+    play_haptic(TICK);
+}
+
+// Follows Unexpected Keyboard's space bar: a short swipe moves one step, a
+// longer one tracks the finger and speeds up with it.
+static void swipe_space(Finger *f, double x, double y, int64_t now) {
+  Caret *c = &f->caret;
+  double key = key_pitch(area_width), swipe = key * .6, step = key * .3;
+  if (!c->active) {
+    double dx = x - f->x, dy = y - f->y;
+    if (fabs(dx) + fabs(dy) < swipe)
+      return;
+    *c = (Caret){.active = true,
+                 .vertical = fabs(dy) > fabs(dx),
+                 .x = x,
+                 .y = y,
+                 .speed = .5};
+    f->repeat.due = 0;
+    move_caret(f, (c->vertical ? dy : dx) < 0 ? -1 : 1);
+    return;
+  }
+  double dx = x - c->x, dy = y - c->y, travel = fabs(dx) + fabs(dy);
+  if (!c->tracking) {
+    if (travel < swipe + step)
+      return;
+    c->tracking = true;
+    c->moved = now;
+  }
+  double rate = c->speed / step;
+  if (c->vertical)
+    rate *= .5;
+  else if (modifiers() & CTRL)
+    rate *= .25;
+  c->distance += (c->vertical ? dy : dx) * rate;
+  int64_t elapsed = now - c->moved;
+  if (elapsed > 0) {
+    // Upstream measures pixels on a phone whose keys are about 108 wide.
+    double target = fmin(4, 1 + travel / key * 108 / (double)elapsed);
+    c->speed += (target - c->speed) * (1 - pow(.95, (double)elapsed));
+  }
+  c->moved = now;
+  c->x = x;
+  c->y = y;
+  int steps = (int)c->distance;
+  if (!steps || now - c->sent < 20)
+    return;
+  c->distance -= steps;
+  c->sent = now;
+  move_caret(f, steps);
 }
 
 void touch_move(int id, double x, double y, int64_t now) {
@@ -208,7 +274,7 @@ void touch_move(int id, double x, double y, int64_t now) {
   }
   double dx = x - f->x, dy = f->y - y;
   if (is_space(f->key)) {
-    comb_space(f, dx, dy);
+    swipe_space(f, x, y, now);
     return;
   }
   const char *next =

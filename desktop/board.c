@@ -251,15 +251,13 @@ const char *activate(const char *action, bool long_press) {
 typedef struct {
   double x, y, w, h;
 } Rect;
+double key_pitch(int width) { return (width - 12.) / COLUMNS; }
+
 static Rect bounds(const Key *k, int width, int height) {
-  double dx = (width - 12.) / COLUMNS, dy = (height - 44) / 4.;
+  double dx = key_pitch(width), dy = (height - 44) / 4.;
   return (Rect){8 + k->x * dx, 8 + k->y * dy, k->width * dx - 4, dy - 4};
 }
 bool is_space(int index) { return index == SPACE_INDEX; }
-
-double space_travel(int width, int height) {
-  return bounds(&keys[SPACE_INDEX], width, height).w / 2;
-}
 
 int hit(double x, double y, int width, int height) {
   for (size_t i = 0; i < COUNT(keys); i++) {
