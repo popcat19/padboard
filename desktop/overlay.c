@@ -169,17 +169,14 @@ static int send_key(const char *text, bool tap) {
         continue;
       uint32_t ms = millis();
       unsigned effective = board.output_mods | (level ? SHIFT : 0);
-      // Uppercase and shifted punctuation need a temporary level, not a held
-      // key.
-      if (effective != held)
-        mask(effective);
+      // Waydroid ignores modifier masks, so shifted characters need a real
+      // Shift press around the key.
+      sync_keys(effective);
       zwp_virtual_keyboard_v1_key(keyboard, ms, code - 8,
                                   WL_KEYBOARD_KEY_STATE_PRESSED);
       if (tap)
         zwp_virtual_keyboard_v1_key(keyboard, ms, code - 8,
                                     WL_KEYBOARD_KEY_STATE_RELEASED);
-      if (effective != held)
-        mask(held);
       sync_keys(modifiers());
       return (int)code - 8;
     }
