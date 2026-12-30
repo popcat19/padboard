@@ -66,9 +66,10 @@ for index, (x, row, width, values, labels) in enumerate(keys):
     args = f"{x}, {row}, {width}, "
     moves = array(neighbors(index))
     c.append("{" + args + array(values) + ", " + array(labels) + ", " + moves + "},")
-    # Android has no pointer mode for the left stick.
-    labels = ["" if v == "comb" else s for v, s in zip(values, labels)]
-    values = ["" if v == "comb" else v for v in values]
+    # Android has neither a left-stick pointer mode nor slide mode.
+    desktop = {"comb", "slide"}
+    labels = ["" if v in desktop else s for v, s in zip(values, labels)]
+    values = ["" if v in desktop else v for v in values]
     java.append(
         "new Key("
         + args

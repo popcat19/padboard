@@ -71,22 +71,30 @@ For mouse or touch, press a key and drag at least 12 pixels toward an alternate.
 | `shift`, `ctrl`, `alt`, `meta` | Latch for one output. Repeat to cancel. |
 | `lock-shift`, `lock-ctrl`, `lock-alt`, `lock-meta` | Lock until the same modifier is tapped again. |
 | `release` | Clear modifiers and stop stick capture and repeats without hiding. |
-| `caps`, `nav` | Toggle caps or D-pad cursor navigation. |
+| `caps`, `nav`, `slide` | Toggle caps, D-pad cursor navigation or slide mode. |
 | `enter`, `space`, `backspace`, `delete`, `tab`, `escape`, `home`, `end`, `pageUp`, `pageDown`, `cursorLeft`, `cursorRight`, `cursorUp`, `cursorDown` | Send the named key. |
 
 ### Key repeat
 
 Hold for 400 ms to start repeating, then once every 72 ms. Controller buttons act immediately. In Type mode, tap Y for Ctrl or X for Alt. The modifier applies to outside clicks and drags until the next Padboard output or a second tap. B sends one Escape. L3, modifiers, B, Start and toggles never repeat.
 
-For mouse, touch and right-stick flicks, release before 400 ms for one output. Hold the center or a labeled alternate to repeat it without another output on release. Moving into another corner restarts the delay. Dragging Space moves the caret by distance and does not auto-repeat. Modifier holds still lock at 600 ms.
+For mouse, touch and right-stick flicks, release before 400 ms for one output. Hold the center or a labeled alternate to repeat it without another output on release. Moving into another corner restarts the delay. Dragging Space moves the caret by distance and does not auto-repeat. On Android and the right stick, modifier holds still lock at 600 ms.
 
 ### Held modifiers
 
 Tap Meta for **Meta/Super**. It follows the same rules as Shift, Ctrl and Alt. Desktop sends real left modifier key transitions and the depressed XKB mask. Super+mouse behavior still depends on the compositor's bindings. Use `./padboard release` to clear all holds. Closing the keyboard releases them too.
 
-Modifiers stay down until the next Padboard output, including during mouse clicks and drags. A second tap cancels. Hold the key or corner for 600 ms before releasing to lock; tap again to unlock. Moving into a corner restarts the timer. With Shift alone, printable flicks still type the printed symbol. A locked modifier persists across outputs. Desktop shows [once] or [lock]. Android shows a dot or a longer mark. The IME sends app-level modifier events and clears holds when the input session ends or its active controller disconnects.
+Modifiers stay down until the next Padboard output, including during mouse clicks and drags. A second tap cancels. On Android and the right stick, hold the key or corner for 600 ms before releasing to lock; tap again to unlock. Moving into a corner restarts the timer. With Shift alone, printable flicks still type the printed symbol. A locked modifier persists across outputs. Desktop shows [once] or [lock]. Android shows a dot or a longer mark. The IME sends app-level modifier events and clears holds when the input session ends or its active controller disconnects.
 
-These rules use Unexpected Keyboard’s [default timeout and disabled double-tap locking](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/ConfigPrefs.java#L65-L68), [latching](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L156-L181), [long-press lock](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L432-L440) and [modifier key events](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/KeyEventHandler.java#L194-L226). Touch input is single-pointer, so use a latch or lock for chords.
+These rules use Unexpected Keyboard’s [default timeout and disabled double-tap locking](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/ConfigPrefs.java#L65-L68), [latching](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L156-L181), [long-press lock](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/Pointers.java#L432-L440) and [modifier key events](https://github.com/Julow/Unexpected-Keyboard/blob/95a6f5992311f711eab29c989f4ee01ea7501ef5/srcs/juloo.keyboard2/KeyEventHandler.java#L194-L226). Android touch input is single-pointer, so use a latch or lock for chords there.
+
+### Desktop touch holds
+
+On desktop, a modifier or Caps held for 250 ms by touch or mouse stays down until you let go. It never latches or locks, and it clears an earlier latch or lock of the same modifier. Flicked Caps works the same way. Touching another key starts the hold at once, so one finger can hold Ctrl while another types. A tap shorter than 250 ms still latches. Use `lock-shift` and its siblings to lock from the command line.
+
+### Slide mode
+
+Flick Meta to the upper right, or run `./padboard slide`, to switch slide mode on or off. Keys then stay pressed until you lift, for games. Slide a finger from W to A or D to change the held key. Each finger holds its own key. Letter rows lose their corner flicks in this mode, and fingers do not slide between letters and the bottom row. Meta and Nav keep their usual taps and flicks. The mode resets when Padboard closes. Android does not have it.
 
 ### Two highlights and Space combing
 

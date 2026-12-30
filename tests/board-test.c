@@ -11,6 +11,219 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static char sent[256];
+static void record(char kind, const char *text) {
+  size_t used = strlen(sent);
+  snprintf(sent + used, sizeof(sent) - used, "%c%s ", kind, text);
+}
+bool type_key(const char *text) {
+  char name[32];
+  snprintf(name, sizeof(name), "%s%s%s%s", board.output_mods & CTRL ? "C-" : "",
+           board.output_mods & ALT ? "A-" : "",
+           board.output_mods & META ? "M-" : "", text);
+  record('=', name);
+  return true;
+}
+// Lowercase codes stand in for evdev codes, which ignore Shift.
+int press_key(const char *text) {
+  record('+', text);
+  return *text | 32;
+}
+void release_key(int code) {
+  char name[2] = {(char)code, 0};
+  record('-', name);
+}
+static void expect(const char *want) {
+  if (strcmp(sent, want))
+    fprintf(stderr, "sent \"%s\", wanted \"%s\"\n", sent, want);
+  assert(!strcmp(sent, want));
+  *sent = 0;
+}
+
+static void locate(const char *name, double *x, double *y) {
+  int key = -1;
+  for (int i = 0; i < (int)(sizeof(keys) / sizeof(*keys)); i++)
+    if (!strcmp(keys[i].values[0], name))
+      key = i;
+  assert(key >= 0);
+  double left = 816, right = 0, top = 288, bottom = 0;
+  for (int py = 0; py < 288; py++)
+    for (int px = 0; px < 816; px++)
+      if (hit(px, py, 816, 288) == key) {
+        left = px < left ? px : left;
+        right = px > right ? px : right;
+        top = py < top ? py : top;
+        bottom = py > bottom ? py : bottom;
+      }
+  *x = (left + right) / 2;
+  *y = (top + bottom) / 2;
+}
+static void touch_start(int id, const char *name, int64_t time) {
+  double x, y;
+  locate(name, &x, &y);
+  touch_area(816, 288);
+  touch_down(id, x, y, time);
+}
+static void touch_drag(int id, const char *name, double dx, double dy,
+                       int64_t time) {
+  double x, y;
+  locate(name, &x, &y);
+  touch_move(id, x + dx, y + dy, time);
+}
+
+static void touch_hold_test(void) {
+  dispatch("release");
+  *sent = 0;
+  // A quick tap latches for one key.
+  touch_start(1, "shift", 0);
+  touch_up(1, 100);
+  assert(modifiers() == SHIFT);
+  touch_start(1, "a", 200);
+  touch_up(1, 250);
+  assert(!modifiers());
+  // A long hold is down only while the finger is, and never latches or locks.
+  touch_start(1, "ctrl", 1000);
+  assert(!modifiers() && repeat_timeout(1000) == 250);
+  assert(!*repeat_due(1250) && modifiers() == CTRL);
+  touch_drag(1, "ctrl", 20, 5, 1300);
+  assert(modifiers() == CTRL);
+  touch_up(1, 3000);
+  assert(!modifiers() && !board.locks);
+  // Release before the timer runs still counts as a hold.
+  touch_start(1, "ctrl", 3100);
+  touch_up(1, 3400);
+  assert(!modifiers());
+  expect("=A ");
+  // A second finger types under the hold, more than once.
+  touch_start(1, "ctrl", 4000);
+  touch_start(2, "c", 4020);
+  assert(modifiers() == CTRL);
+  touch_up(2, 4060);
+  touch_start(2, "v", 4100);
+  touch_up(2, 4140);
+  assert(modifiers() == CTRL);
+  touch_up(1, 4150);
+  assert(!modifiers());
+  expect("=C-c =C-v ");
+  // Gamepad buttons type under a touch hold too.
+  touch_start(1, "ctrl", 4500);
+  repeat_due(4750);
+  board.selection = START;
+  assert(!strcmp(stick("select"), "g") && board.output_mods == CTRL);
+  assert(modifiers() == CTRL);
+  touch_up(1, 4900);
+  assert(!modifiers());
+  // The modifier may lift first.
+  touch_start(1, "shift", 5000);
+  touch_start(2, "a", 5020);
+  touch_up(1, 5040);
+  touch_up(2, 5060);
+  expect("=A ");
+  assert(!modifiers());
+  // Holding clears an earlier latch or lock.
+  dispatch("lock-alt");
+  touch_start(1, "alt", 6000);
+  repeat_due(6250);
+  touch_up(1, 6300);
+  assert(!modifiers() && !board.locks);
+  // A flicked Caps holds as well, and a quick flick still toggles it.
+  touch_start(1, "shift", 7000);
+  touch_drag(1, "shift", -20, 15, 7050);
+  repeat_due(7300);
+  assert(board.caps && !modifiers());
+  touch_up(1, 7400);
+  assert(!board.caps);
+  touch_start(1, "shift", 7500);
+  touch_drag(1, "shift", -20, 15, 7550);
+  touch_up(1, 7600);
+  assert(board.caps);
+  dispatch("caps");
+  // Slow Meta flicks still work after the hold engages.
+  set_combing(true);
+  touch_start(1, "meta", 8000);
+  repeat_due(8250);
+  assert(modifiers() == META);
+  touch_drag(1, "meta", -20, 15, 8400);
+  assert(!modifiers());
+  touch_up(1, 8500);
+  assert(!board.combing && !modifiers());
+  // Rolled letters keep their press order.
+  touch_start(1, "a", 9000);
+  touch_start(2, "s", 9020);
+  touch_up(2, 9040);
+  touch_up(1, 9060);
+  expect("=a =s ");
+  // A held flick repeats and adds nothing on release.
+  touch_start(1, "q", 9100);
+  touch_drag(1, "q", 15, -15, 9110);
+  assert(!strcmp(repeat_due(9510), "1"));
+  touch_up(1, 9600);
+  expect("");
+  clear_touches();
+  board.selection = START;
+}
+
+static void slide_test(void) {
+  dispatch("release");
+  *sent = 0;
+  touch_start(1, "meta", 0);
+  touch_drag(1, "meta", 20, -15, 20);
+  touch_up(1, 40);
+  assert(board.slide && !modifiers());
+  // W to A to D, with drift inside a key and off the panel ignored.
+  touch_start(1, "w", 100);
+  touch_drag(1, "w", 15, 5, 110);
+  touch_drag(1, "a", 0, 0, 200);
+  touch_drag(1, "s", 0, 0, 220);
+  touch_drag(1, "d", 0, 0, 240);
+  touch_move(1, -50, -50, 260);
+  expect("+w -w +a -a +s -s +d ");
+  // Holds do not repeat here. Clients repeat real keys themselves.
+  assert(touch_deadline() == 0);
+  // Space and Shift are held beside it.
+  touch_start(2, "shift", 300);
+  assert(modifiers() == SHIFT);
+  touch_start(3, "space", 320);
+  touch_drag(3, "space", 60, 0, 330);
+  touch_up(3, 340);
+  touch_up(2, 350);
+  assert(!modifiers());
+  // Gamepad input leaves the held key alone.
+  stick("right");
+  touch_up(1, 400);
+  expect("+space -s -d ");
+  // Letters do not slide onto the bottom row, nor the other way.
+  touch_start(1, "x", 500);
+  touch_drag(1, "shift", 0, 0, 510);
+  assert(!modifiers());
+  touch_up(1, 520);
+  touch_start(1, "space", 530);
+  touch_drag(1, "b", 0, 0, 540);
+  touch_up(1, 550);
+  expect("+x -x +space -s ");
+  // Two fingers on one key release it once.
+  touch_start(1, "w", 600);
+  touch_start(2, "w", 610);
+  touch_up(1, 620);
+  expect("+w +w ");
+  touch_up(2, 630);
+  expect("-w ");
+  // Leaving the mode or closing releases held keys.
+  touch_start(1, "w", 700);
+  dispatch("slide");
+  assert(!board.slide);
+  expect("+w -w ");
+  touch_up(1, 710);
+  dispatch("slide");
+  touch_start(1, "d", 800);
+  touch_start(2, "ctrl", 810);
+  dispatch("hide");
+  assert(board.closed && !modifiers());
+  expect("+d -d ");
+  board.closed = board.slide = false;
+  board.selection = START;
+}
+
 static void palette_test(void) {
   char dir[] = "build/palette.XXXXXX";
   assert(mkdtemp(dir));
@@ -245,8 +458,7 @@ static void repeat_test(void) {
   assert(!strcmp(stick("repeat-down"), "cursorDown"));
   dispatch("release");
   board.selection = START;
-  board.pressed = START;
-  arm_repeat(&board.pointer_repeat, START, "select", 1000);
+  touch_start(1, "g", 1000);
   assert(repeat_timeout(1000) == 400 && !*repeat_due(1399));
   assert(!strcmp(repeat_due(1400), "g"));
   assert(repeat_timeout(1400) == 72 && !*repeat_due(1471));
@@ -373,6 +585,8 @@ int main(void) {
   controller_mod_test();
   controller_escape_test();
   repeat_test();
+  touch_hold_test();
+  slide_test();
   feedback_test();
   navigation_test();
   assert(!*stick("shift-down") && modifiers() == SHIFT);
@@ -542,8 +756,7 @@ int main(void) {
     assert(dispatch(actions[rand() % 7]));
     assert((size_t)board.selection < sizeof(keys) / sizeof(*keys));
   }
-  board = (Board){
-      .selection = START, .saved = SPACE_INDEX, .hover = -1, .pressed = -1};
+  board = (Board){.selection = START, .saved = SPACE_INDEX, .hover = -1};
   cairo_surface_t *surface =
       cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 816, 288);
   unsigned char *data = cairo_image_surface_get_data(surface);

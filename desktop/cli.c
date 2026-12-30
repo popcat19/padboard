@@ -288,7 +288,7 @@ int main(int argc, char **argv) {
           "toggle|show|hide|release|lock-{shift,ctrl,alt,meta}|status|up|down|"
           "left|"
           "right|cycle|select|flick-{nw,ne,sw,se,n,s,w,e}|shift|ctrl|alt|"
-          "meta|nav|jump-nav|comb|caps|backspace|space|"
+          "meta|nav|jump-nav|comb|slide|caps|backspace|space|"
           "enter|tab|escape|delete|home|end|pageUp|pageDown|cursor{Left,Right,"
           "Up,Down}\n",
           stderr);

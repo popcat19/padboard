@@ -36,15 +36,13 @@ static struct {
   char name[32];
 } outputs[8];
 static int output_count;
-static int finger = -1;
+// The pointer shares the touch path under an id no finger uses.
+enum { MOUSE = -1 };
 static struct wl_pointer *pointer;
 static struct wl_touch *touch;
 static uint32_t modifier_masks[4];
 static unsigned held;
-static uint32_t pressed_at;
-static Comb pointer_comb;
-static bool combed;
-static wl_fixed_t pointer_x, pointer_y, start_x, start_y;
+static wl_fixed_t pointer_x, pointer_y;
 
 static uint32_t millis(void) {
   struct timespec now;
@@ -90,6 +88,7 @@ void close_overlay(void) {
   if (!display)
     return;
   if (keyboard) {
+    clear_touches();
     sync_keys(0);
     mask(0);
     zwp_virtual_keyboard_v1_destroy(keyboard);
@@ -135,7 +134,8 @@ static bool init_keyboard(void) {
   return true;
 }
 
-bool type_key(const char *text) {
+// Returns the evdev code after pressing it, or 0 for an unknown key.
+static int send_key(const char *text, bool tap) {
   static const struct {
     const char *name;
     xkb_keysym_t symbol;
@@ -160,7 +160,7 @@ bool type_key(const char *text) {
     if (!strcmp(text, specials[i].name))
       symbol = specials[i].symbol;
   if (symbol == XKB_KEY_NoSymbol)
-    return false;
+    return 0;
   for (xkb_keycode_t code = 9; code <= xkb_keymap_max_keycode(map); code++) {
     for (unsigned level = 0; level < 2; level++) {
       const xkb_keysym_t *syms;
@@ -175,96 +175,43 @@ bool type_key(const char *text) {
         mask(effective);
       zwp_virtual_keyboard_v1_key(keyboard, ms, code - 8,
                                   WL_KEYBOARD_KEY_STATE_PRESSED);
-      zwp_virtual_keyboard_v1_key(keyboard, ms, code - 8,
-                                  WL_KEYBOARD_KEY_STATE_RELEASED);
+      if (tap)
+        zwp_virtual_keyboard_v1_key(keyboard, ms, code - 8,
+                                    WL_KEYBOARD_KEY_STATE_RELEASED);
       if (effective != held)
         mask(held);
       sync_keys(modifiers());
-      return true;
+      return (int)code - 8;
     }
   }
-  return false;
+  return 0;
 }
 
+bool type_key(const char *text) { return send_key(text, true); }
+
+int press_key(const char *text) { return send_key(text, false); }
+
+void release_key(int code) {
+  zwp_virtual_keyboard_v1_key(keyboard, millis(), code,
+                              WL_KEYBOARD_KEY_STATE_RELEASED);
+}
+
+static double panel_x(wl_fixed_t x) {
+  return (wl_fixed_to_double(x) - inset) / unit;
+}
+static double panel_y(wl_fixed_t y) { return wl_fixed_to_double(y) / unit; }
 static int at(wl_fixed_t x, wl_fixed_t y) {
-  return hit((wl_fixed_to_double(x) - inset) / unit,
-             wl_fixed_to_double(y) / unit, (int)lround(width / unit),
+  return hit(panel_x(x), panel_y(y), (int)lround(width / unit),
              (int)lround(height / unit));
-}
-static void press(int key, wl_fixed_t x, wl_fixed_t y) {
-  cancel_stick();
-  cancel_holds();
-  pointer_comb = (Comb){0};
-  combed = false;
-  start_x = x;
-  start_y = y;
-  pressed_at = millis();
-  arm_repeat(&board.pointer_repeat, key, "select", now_ms());
-  board.pressed = key;
-  board.drag = NULL;
-  board.dirty = true;
-  if (key >= 0)
-    play_haptic(TICK);
-}
-
-static void preview_drag(wl_fixed_t x, wl_fixed_t y) {
-  double dx = wl_fixed_to_double(x - start_x) / unit;
-  double dy = wl_fixed_to_double(start_y - y) / unit;
-  if (is_space(board.pressed)) {
-    int delta = comb(
-        &pointer_comb, dx, -dy,
-        space_travel((int)lround(width / unit), (int)lround(height / unit)),
-        36);
-    if (delta) {
-      combed = true;
-      board.pointer_repeat.due = 0;
-      leave_nav();
-      board.selection = board.pressed;
-      const char *action = caret_action(&pointer_comb, delta);
-      for (int i = 0; i < abs(delta); i++)
-        type_key(dispatch(action));
-      play_haptic(take_feedback());
-    }
-    return;
-  }
-  const char *next = dx * dx + dy * dy >= 12 * 12 ? flick(board.pressed, dx, dy) : NULL;
-  if (next != board.drag) {
-    pressed_at = millis();
-    board.drag = next;
-    arm_repeat(&board.pointer_repeat, board.pressed, next ? next : "select",
-               now_ms());
-    board.dirty = true;
-  }
-}
-
-static void release(bool commit) {
-  if (commit && !combed && !board.pointer_repeat.fired && board.pressed >= 0) {
-    if (board.pressed != board.selection)
-      leave_nav();
-    board.selection = board.pressed;
-    const char *text = activate(board.drag ? board.drag : "select",
-                                millis() - pressed_at >= 600);
-    if (*text)
-      type_key(text);
-    sync_keys(modifiers());
-    // The press already ticked. Only a lock needs its own pulse.
-    if (take_feedback() == THUMP)
-      play_haptic(THUMP);
-  }
-  board.pointer_repeat = (Repeat){0};
-  board.pressed = -1;
-  board.drag = NULL;
-  board.dirty = true;
 }
 static void motion(void *data, struct wl_pointer *p, uint32_t time,
                    wl_fixed_t x, wl_fixed_t y) {
   pointer_x = x;
   pointer_y = y;
   int key = at(x, y);
-  if (finger >= 0 || board.pressed >= 0) {
+  if (touching()) {
     board.hover = key;
-    if (finger < 0)
-      preview_drag(x, y);
+    touch_move(MOUSE, panel_x(x), panel_y(y), now_ms());
     return;
   }
   if (key != board.hover || (key >= 0 && key != board.selection)) {
@@ -300,17 +247,16 @@ static void enter(void *data, struct wl_pointer *p, uint32_t serial,
 static void leave(void *data, struct wl_pointer *p, uint32_t serial,
                   struct wl_surface *s) {
   board.hover = -1;
-  if (finger < 0)
-    release(false);
+  touch_cancel(MOUSE);
 }
 static void button(void *data, struct wl_pointer *p, uint32_t serial,
                    uint32_t time, uint32_t btn, uint32_t state) {
-  if (btn != BTN_LEFT || finger >= 0)
+  if (btn != BTN_LEFT)
     return;
-  if (state == WL_POINTER_BUTTON_STATE_PRESSED)
-    press(board.hover, pointer_x, pointer_y);
-  else
-    release(true);
+  if (state != WL_POINTER_BUTTON_STATE_PRESSED)
+    touch_up(MOUSE, now_ms());
+  else if (!touching())
+    touch_down(MOUSE, panel_x(pointer_x), panel_y(pointer_y), now_ms());
 }
 static void axis(void *data, struct wl_pointer *p, uint32_t time, uint32_t axis,
                  wl_fixed_t value) {}
@@ -322,28 +268,18 @@ static const struct wl_pointer_listener pointer_events = {.enter = enter,
 
 static void down(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
                  struct wl_surface *s, int32_t id, wl_fixed_t x, wl_fixed_t y) {
-  if (finger >= 0)
-    return;
-  finger = id;
-  press(at(x, y), x, y);
+  touch_down(id, panel_x(x), panel_y(y), now_ms());
 }
 static void drag(void *data, struct wl_touch *t, uint32_t time, int32_t id,
                  wl_fixed_t x, wl_fixed_t y) {
-  if (finger == id && board.pressed >= 0)
-    preview_drag(x, y);
+  touch_move(id, panel_x(x), panel_y(y), now_ms());
 }
 static void up(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
                int32_t id) {
-  if (finger != id)
-    return;
-  finger = -1;
-  release(true);
+  touch_up(id, now_ms());
 }
 static void frame(void *data, struct wl_touch *t) {}
-static void cancel(void *data, struct wl_touch *t) {
-  finger = -1;
-  release(false);
-}
+static void cancel(void *data, struct wl_touch *t) { clear_touches(); }
 static const struct wl_touch_listener touch_events = {
     .down = down, .up = up, .motion = drag, .frame = frame, .cancel = cancel};
 
@@ -440,6 +376,7 @@ static void configure(void *data, struct zwlr_layer_surface_v1 *l,
   wl_region_add(region, inset, 0, width, height);
   wl_surface_set_input_region(surface, region);
   wl_region_destroy(region);
+  touch_area((int)lround(width / unit), (int)lround(height / unit));
   board.dirty = true;
 }
 static void closed(void *data, struct zwlr_layer_surface_v1 *l) {

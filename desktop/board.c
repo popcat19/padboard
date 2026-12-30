@@ -13,7 +13,6 @@ Board board = {.selection = START,
                .select_target = -1,
                .saved = SPACE_INDEX,
                .hover = -1,
-               .pressed = -1,
                .dirty = true};
 static const char *commands[] = {
     "left",      "right",      "up",        "down",       "select",
@@ -23,14 +22,14 @@ static const char *commands[] = {
     "tab",       "escape",     "delete",    "home",       "end",
     "pageUp",    "pageDown",   "cursorUp",  "cursorDown", "cycle",
     "release",   "lock-shift", "lock-ctrl", "lock-alt",   "lock-meta",
-    "jump-nav",  "comb"};
+    "jump-nav",  "comb",       "slide"};
 static const char *flicks[] = {"select",   "flick-nw", "flick-ne",
                                "flick-sw", "flick-se", "flick-w",
                                "flick-e",  "flick-n",  "flick-s"};
 static const char *arrows[] = {"cursorLeft", "cursorRight", "cursorUp",
                                "cursorDown"};
 
-static int corner(const char *action) {
+int corner(const char *action) {
   if (action)
     for (int i = 0; i < (int)COUNT(flicks); i++)
       if (!strcmp(action, flicks[i]))
@@ -45,7 +44,7 @@ bool valid(const char *action) {
   return corner(action) >= 0;
 }
 
-static unsigned modifier(const char *name) {
+unsigned modifier(const char *name) {
   if (!strcmp(name, "shift"))
     return SHIFT;
   if (!strcmp(name, "ctrl"))
@@ -63,16 +62,20 @@ bool repeatable(int key, const char *action) {
     return false;
   const char *value = keys[key].values[slot];
   return *value && !modifier(value) && strcmp(value, "caps") &&
-         strcmp(value, "nav") && strcmp(value, "hide") && strcmp(value, "comb");
+         strcmp(value, "nav") && strcmp(value, "hide") &&
+         strcmp(value, "comb") && strcmp(value, "slide");
 }
 
-unsigned modifiers(void) { return board.mods | (board.shift_held ? SHIFT : 0); }
+unsigned modifiers(void) {
+  return board.mods | board.touch_mods | (board.shift_held ? SHIFT : 0);
+}
 
 static bool active(const char *name) {
   return (modifier(name) & modifiers()) ||
          (!strcmp(name, "caps") && board.caps) ||
          (!strcmp(name, "nav") && board.nav) ||
-         (!strcmp(name, "comb") && !board.combing);
+         (!strcmp(name, "comb") && !board.combing) ||
+         (!strcmp(name, "slide") && board.slide);
 }
 
 static const char *center(const Key *k, bool label) {
@@ -93,11 +96,15 @@ static const char *center(const Key *k, bool label) {
   return s;
 }
 
-void cancel_holds(void) {
-  board.pointer_repeat = (Repeat){0};
+void cancel_buttons(void) {
   board.stick_repeat = (Repeat){0};
-  board.select_target = board.pressed = -1;
-  board.drag = board.remote_hold = NULL;
+  board.select_target = -1;
+  board.remote_hold = NULL;
+}
+
+void cancel_holds(void) {
+  cancel_buttons();
+  drop_touches();
 }
 
 void leave_nav(void) { board.nav = board.jumping = false; }
@@ -113,6 +120,7 @@ static void return_from_nav(void) {
 void release_modifiers(void) {
   return_from_nav();
   set_combing(false);
+  clear_touches();
   board.mods = board.locks = board.output_mods = 0;
   board.caps = board.nav = board.shift_held = false;
   cancel_holds();
@@ -207,11 +215,17 @@ const char *activate(const char *action, bool long_press) {
     set_combing(false);
     cancel_stick();
     cancel_holds();
+    clear_touches();
     board.closed = true;
   } else if (!strcmp(action, "comb")) {
     cancel_stick();
     cancel_holds();
     set_combing(!board.combing);
+    board.feedback = TICK;
+  } else if (!strcmp(action, "slide")) {
+    cancel_stick();
+    clear_touches();
+    board.slide = !board.slide;
     board.feedback = TICK;
   } else if (!strcmp(action, "caps")) {
     board.caps = !board.caps;
@@ -305,7 +319,8 @@ void draw(unsigned char *data, int width, int height, double scale) {
   for (int i = 0; i < (int)COUNT(keys); i++) {
     const Key *k = &keys[i];
     Rect r = bounds(k, width, height);
-    bool selected = i == board.selection, pressed = i == board.pressed;
+    const char *drag = NULL;
+    bool selected = i == board.selection, pressed = touched(i, &drag);
     bool bright = selected || active(k->values[0]) || pressed;
     unsigned fill = bright ? (pressed    ? ACTIVE_RGB
                               : selected ? FOCUS_RGB
@@ -316,7 +331,7 @@ void draw(unsigned char *data, int width, int height, double scale) {
       box(c, (Rect){r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 6, fill);
     } else
       box(c, r, 8, fill);
-    int preview = pressed             ? corner(board.drag)
+    int preview = pressed             ? corner(drag)
                   : i == board.origin ? corner(board.preview)
                                       : -1;
     const char *s = preview > 0 && *k->labels[preview] ? k->labels[preview]
@@ -337,7 +352,8 @@ void draw(unsigned char *data, int width, int height, double scale) {
               dy[] = {0, -1, -1, 1, 1, 0, 0, -1, 1};
     for (int j = 1; j <= 8; j++) {
       const char *hint = k->labels[j];
-      if (!*hint)
+      // Letters have no corners in slide mode.
+      if (!*hint || (board.slide && k->y < 3))
         continue;
       bool nav = !strcmp(k->values[0], "nav");
       bool ctrl = !strcmp(k->values[0], "ctrl");
@@ -380,6 +396,8 @@ void draw(unsigned char *data, int width, int height, double scale) {
               "Point"
             : "TYPE   /   A Type   /   B Esc   /   X Alt   /   Y Ctrl   /  "
               " Start Tab   /   L3 Cycle   /   Select Point";
+  if (board.slide)
+    footer = "SLIDE   /   Keys stay held   /   Flick Meta up-right to exit";
   if (board.nav) {
     if (board.jumping)
       footer = board.combing ? "D-pad + LS Cursor   /   Start Return"
@@ -394,7 +412,7 @@ void draw(unsigned char *data, int width, int height, double scale) {
     for (unsigned i = 0; i < 4; i++)
       if (modifiers() & (1u << i)) {
         strcat(state, labels[i]);
-        if (i == 0 && board.shift_held)
+        if ((board.touch_mods & (1u << i)) || (i == 0 && board.shift_held))
           strcat(state, " [held]   ");
         else
           strcat(state, board.locks & (1u << i) ? " [lock]   " : " [once]   ");

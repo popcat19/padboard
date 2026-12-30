@@ -81,13 +81,13 @@ void arm_repeat(Repeat *timer, int key, const char *action, int64_t time) {
 }
 
 int repeat_timeout(int64_t time) {
-  int64_t due = board.pointer_repeat.due;
+  int64_t due = touch_deadline();
   if (!due || (board.stick_repeat.due && board.stick_repeat.due < due))
     due = board.stick_repeat.due;
   return !due ? -1 : due <= time ? 0 : (int)(due - time);
 }
 
-static bool fire(Repeat *timer, int64_t time) {
+bool fire(Repeat *timer, int64_t time) {
   if (!timer->due || time < timer->due)
     return false;
   timer->due = time + 72;
@@ -96,19 +96,16 @@ static bool fire(Repeat *timer, int64_t time) {
 }
 
 // Repeats type without a tick, so a held key does not buzz.
-static const char *repeat(const char *action) {
+const char *repeat(const char *action) {
   const char *output = dispatch(action);
   board.feedback = SILENT;
   return output;
 }
 
 const char *repeat_due(int64_t time) {
-  if (fire(&board.pointer_repeat, time)) {
-    if (board.pressed != board.selection)
-      leave_nav();
-    board.selection = board.pressed;
-    return repeat(board.drag ? board.drag : "select");
-  }
+  int64_t due = touch_deadline();
+  if (due && time >= due)
+    return touch_due(time);
   if (fire(&board.stick_repeat, time)) {
     board.selection = board.origin;
     return repeat(board.preview);
