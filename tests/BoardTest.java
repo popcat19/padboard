@@ -372,9 +372,9 @@ public final class BoardTest {
         }
         expect(board.apply("select"), "p");
         board.apply("down");
-        expect(board.apply("select"), ":");
-        board.apply("shift");
         expect(board.apply("select"), ";");
+        board.apply("shift");
+        expect(board.apply("select"), ":");
         if (board.outputMods != 0) throw new AssertionError("Shift consumed twice");
         expect(board.apply("flick-nw"), "'");
         expect(board.apply("flick-se"), "\"");

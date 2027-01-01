@@ -361,8 +361,8 @@ static void corner_test(void) {
   dispatch("select");
   assert(board.mods == SHIFT && !board.locks);
   board.selection = 19;
-  assert(!strcmp(dispatch("select"), ";") && !board.output_mods);
-  assert(!strcmp(dispatch("select"), ":"));
+  assert(!strcmp(dispatch("select"), ":") && !board.output_mods);
+  assert(!strcmp(dispatch("select"), ";"));
   assert(!strcmp(dispatch("flick-nw"), "'"));
   assert(!strcmp(dispatch("flick-se"), "\""));
   board.selection = SPACE_INDEX - 4;
